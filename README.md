@@ -1,4 +1,4 @@
-# Kodi for PS Vita (unofficial)
+# KODI for PS Vita (unofficial)
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
