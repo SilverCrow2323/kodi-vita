@@ -7,6 +7,7 @@
  */
 #include "BootLog.h"
 #include <malloc.h>
+#include <string.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 
@@ -48,6 +49,63 @@ void vita_memory_status(int frames)
                m.size_phycont / 1024, live[2], live[0], failed);
 }
 
+/* --- elenco dei thread, per il menu "Running processes": costa solo quando qualcuno lo guarda --- */
+#define MAX_THREADS 96
+static struct { SceUID id; char name[28]; } threads[MAX_THREADS];
+
+static void threadBorn(SceUID id)
+{
+  for (int i = 0; id > 0 && i < MAX_THREADS; i++)
+  {
+    SceUID none = 0;
+    if (__atomic_compare_exchange_n(&threads[i].id, &none, id, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+    {
+      strcpy(threads[i].name, "helper");
+      return;
+    }
+  }
+}
+
+static void threadGone(SceUID id)
+{
+  for (int i = 0; i < MAX_THREADS; i++)
+    if (threads[i].id == id)
+      __atomic_store_n(&threads[i].id, 0, __ATOMIC_RELEASE);
+}
+
+void vita_thread_name(const char* name)
+{
+  const SceUID id = sceKernelGetThreadId();
+  for (int pass = 0; pass < 2; pass++)
+  {
+    for (int i = 0; i < MAX_THREADS; i++)
+      if (threads[i].id == id)
+      {
+        strlcpy(threads[i].name, name, sizeof(threads[i].name));
+        return;
+      }
+    threadBorn(id);
+  }
+}
+
+int vita_threads(VitaThread* out, int max)
+{
+  int n = 0;
+  for (int i = 0; i < MAX_THREADS && n < max; i++)
+  {
+    SceKernelThreadInfo t;
+    memset(&t, 0, sizeof(t));
+    t.size = sizeof(t);
+    if (!threads[i].id || sceKernelGetThreadInfo(threads[i].id, &t) < 0)
+      continue;
+    out[n].id = threads[i].id;
+    out[n].run_us = t.runClocks;
+    strlcpy(out[n].name, threads[i].name, sizeof(out[n].name));
+    n++;
+  }
+  return n;
+}
+
 #define GONE(kind, r) do { if ((r) >= 0) __atomic_sub_fetch(&live[kind], 1, __ATOMIC_RELAXED); } while (0)
 
 SceUID __real_sceKernelCreateSema(const char*, SceUInt, int, int, SceKernelSemaOptParam*);
@@ -64,11 +122,11 @@ int __wrap_sceKernelDeleteMutex(SceUID id) { int r = __real_sceKernelDeleteMutex
 
 SceUID __real_sceKernelCreateThread(const char*, SceKernelThreadEntry, int, SceSize, SceUInt, int, const SceKernelThreadOptParam*);
 SceUID __wrap_sceKernelCreateThread(const char* n, SceKernelThreadEntry e, int p, SceSize s, SceUInt a, int c, const SceKernelThreadOptParam* o)
-{ return made(2, __real_sceKernelCreateThread(n, e, p, s, a, c, o)); }
+{ SceUID id = made(2, __real_sceKernelCreateThread(n, e, p, s, a, c, o)); threadBorn(id); return id; }
 int __real_sceKernelDeleteThread(SceUID);
-int __wrap_sceKernelDeleteThread(SceUID id) { int r = __real_sceKernelDeleteThread(id); GONE(2, r); return r; }
+int __wrap_sceKernelDeleteThread(SceUID id) { int r = __real_sceKernelDeleteThread(id); GONE(2, r); threadGone(id); return r; }
 int __real_sceKernelExitDeleteThread(int);
-int __wrap_sceKernelExitDeleteThread(int s) { GONE(2, 0); return __real_sceKernelExitDeleteThread(s); }
+int __wrap_sceKernelExitDeleteThread(int s) { GONE(2, 0); threadGone(sceKernelGetThreadId()); return __real_sceKernelExitDeleteThread(s); }
 
 SceUID __real_sceKernelCreateEventFlag(const char*, int, int, SceKernelEventFlagOptParam*);
 SceUID __wrap_sceKernelCreateEventFlag(const char* n, int a, int b, SceKernelEventFlagOptParam* o)

@@ -16,6 +16,17 @@ void vita_kernel_objects(const char* when);
 void vita_stack_trace(void);
 /* Memoria e oggetti del kernel in una riga sola. */
 void vita_memory_status(int frames);
+/* Thread in corso: nome del chiamante, ed elenco con il tempo di CPU usato da ognuno. */
+typedef struct
+{
+  int id;
+  unsigned long long run_us;
+  char name[28];
+} VitaThread;
+void vita_thread_name(const char* name);
+int vita_threads(VitaThread* out, int max);
+/* Registro degli aggiornamenti all'avvio (update.log). */
+void vita_updatelog(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void vita_error_screen_reserve(void);
 void vita_error_screen(const char* why);
 #ifdef __cplusplus

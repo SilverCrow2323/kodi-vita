@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +54,29 @@ void vita_bootlog(const char* fmt, ...)
   }
 }
 
+void vita_updatelog(const char* fmt, ...)
+{
+  char b[512];
+  const time_t now = time(NULL);
+  struct tm t;
+  localtime_r(&now, &t);
+  int n = strftime(b, 32, "%Y-%m-%d %H:%M:%S  ", &t);
+  va_list a;
+  va_start(a, fmt);
+  const int m = vsnprintf(b + n, sizeof(b) - n - 1, fmt, a);
+  va_end(a);
+  if (m < 0)
+    return;
+  n = n + m > (int)sizeof(b) - 2 ? (int)sizeof(b) - 2 : n + m;
+  b[n++] = '\n';
+  SceUID f = sceIoOpen("ux0:data/kodi-spdw/update.log", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
+  if (f >= 0)
+  {
+    sceIoWrite(f, b, n);
+    sceIoClose(f);
+  }
+}
+
 /* Niente librerie dinamiche desktop: ogni richiesta fallisce in modo esplicito. */
 /* Unica eccezione: IPTV Simple, collegato dentro l'eseguibile. */
 extern int ADDON_Create(void*);
@@ -79,7 +103,7 @@ void* dlsym(void* h, const char* s)
   return NULL;
 }
 int dlclose(void* h) { (void)h; return 0; }
-char* dlerror(void) { return "librerie dinamiche non disponibili su PS Vita"; }
+char* dlerror(void) { return "dynamic libraries are not available on PS Vita"; }
 
 int sysinfo(struct sysinfo* s)
 {

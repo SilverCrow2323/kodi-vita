@@ -31,6 +31,20 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - `StackTrace.c` logs the stack on unhandled exceptions. Do not wrap `__throw_system_error`: it breaks exceptions.
 - Link libpthread with `--whole-archive`, or `std::thread` is reported as disabled.
 
+- `FastThreads.c` replaces thread-local storage (a linked list in pthread-embedded) with an array, and recursive mutexes with a version that does not need `pthread_self`. In the emulator this cut the first opening of Pluto TV from about 18.3 s to 15 s. In this SDK `PTHREAD_MUTEX_RECURSIVE` is 1 and `ERRORCHECK` is 2.
+- Priorities: audio 130, interface 144, everything else 159.
+
+## Storage
+
+- 30 s after each start the PVR manager checked the artwork of every channel, one database access at a time, and the guide wrote once per channel. With 900 channels this kept the card busy for a long time. The first is disabled and the second is a single transaction. File opens up to the first Pluto TV menu went from 4,528 to 1,171.
+- SQLite uses `synchronous=OFF` and `journal_mode=PERSIST`. A power cut during a write can damage a database.
+- `python311.zip` stays open (`python/sitecustomize.py`) instead of being reopened for each module.
+
+## Start-up updates
+
+- `StartupUpdate.cpp` runs before the skin loads; `spdw/prepare.py` compiles the add-ons. Files: `update.log`, `last_update.txt`, `update.now` (forces a run), `prepared.json`.
+- To test with a mock server, use a third-party repository: Kodi accepts official updates only from `mirrors.kodi.tv`.
+
 ## Network and streams
 
 - `sceNetInit` gets up to 4 MB, shared by all connections.
@@ -45,11 +59,13 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - `app0:` is read-only, so bundled modules must be precompiled (`spdw/bytecode.py`, with Python 3.11 on the PC). This cut the first opening of Pluto TV in the emulator from 20.7 s to 8.6 s.
 - Python exits if stdin, stdout or stderr are invalid.
 - `pyexpat` must use CPython's internal expat, to match `_elementtree`.
+- `ceval.c` is rebuilt with computed gotos (`pymods.sh`), which the VitaSDK package lacks.
 
 ## Interface
 
 - The Tweaks window is `overlay/xbmc/platform/vita/Tweaks.cpp`, window 12020, `vitatweaks`. Its XML comes from `spdw/tweaks.py`.
-- Keep that window `KEEP_IN_MEMORY`. With `LOAD_EVERY_TIME` it was deleted while one of its controls was still handling the button press.
+- Logs and processes are `InfoWindow.cpp`, window 12021, `vitainfo`. Vita3K does not report thread run time, so the CPU percentages still need checking on a console.
+- Keep these windows `KEEP_IN_MEMORY`. With `LOAD_EVERY_TIME` the Tweaks window was deleted while one of its controls was still handling the button press.
 - SELECT together with another button is ignored, so it does not clash with PSVshell.
 - `art.py` creates the start-up and LiveArea pictures from the Kodi source. It strips the hinting from NotoSans, which recent FreeType versions render badly.
 

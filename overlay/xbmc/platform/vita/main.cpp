@@ -5,6 +5,7 @@
 
 #include "BootLog.h"
 #include "Tweaks.h"
+#include <psp2/kernel/threadmgr.h>
 #include "FileItem.h"
 #include "application/AppEnvironment.h"
 #include "application/AppParams.h"
@@ -115,6 +116,8 @@ int main(int argc, char* argv[])
     vita_bootlog("streams: %d/%d %d/%d %d/%d", fileno(stdin), fstat(fileno(stdin), &a), fileno(stdout),
                  fstat(fileno(stdout), &b), fileno(stderr), fstat(fileno(stderr), &c));
   }
+  vita_thread_name("Kodi interface");
+  sceKernelChangeThreadPriority(0, 144); // l'interfaccia passa davanti agli add-on
   std::set_terminate(OnTerminate);
   vita_error_screen_reserve();
   LogMemory();

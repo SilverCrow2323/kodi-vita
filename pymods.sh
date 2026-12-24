@@ -7,4 +7,6 @@ for m in _bz2module _lzmamodule pyexpat audioop; do arm-vita-eabi-gcc $F -DPy_BU
 # pyexpat con la sua libreria interna (simboli PyExpat_*): deve combaciare con _elementtree
 X="-I$S/Modules/expat -DHAVE_EXPAT_CONFIG_H -DXML_POOR_ENTROPY -DXML_STATIC"
 for m in xmlparse xmlrole xmltok; do arm-vita-eabi-gcc $X $F -c "$S/Modules/expat/$m.c" -o "$O/ex_$m.o"; done; arm-vita-eabi-gcc $X $F -DPy_BUILD_CORE_MODULE -c "$S/Modules/pyexpat.c" -o "$O/pyexpat.o"
+# ciclo dell'interprete con i salti calcolati: il pacchetto di VitaSDK e' compilato senza
+arm-vita-eabi-gcc $F -O3 -std=gnu11 -mtune=cortex-a9 -mfpu=neon -DPy_BUILD_CORE -DHAVE_COMPUTED_GOTOS=1 -DUSE_COMPUTED_GOTOS=1 -I"$S/Python" -c "$S/Python/ceval.c" -o "$O/../ceval.o"; arm-vita-eabi-ar r "$P/lib/libpython3.11.a" "$O/../ceval.o"
 rm -f "$P/lib/libpymods.a"; arm-vita-eabi-ar rcs "$P/lib/libpymods.a" "$O"/*.o; echo OK moduli Python

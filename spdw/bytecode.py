@@ -48,9 +48,9 @@ for addon in sorted((S / "addons").iterdir()):
         try:
             data = pyc(f.read_bytes(), f"app0:/addons/{addon.name}/{rel}")
         except SyntaxError as e:
-            print("resta sorgente:", addon.name, rel, e)
+            print("kept as source:", addon.name, rel, e)
             continue
         f.with_suffix(".pyc").write_bytes(data)
         f.unlink()
         done += 1
-print("moduli Python precompilati:", done)
+print("precompiled Python modules:", done)

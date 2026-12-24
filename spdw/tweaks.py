@@ -30,4 +30,19 @@ o+=f'<control type="scrollbar" id="60"><left>{W-18}</left><top>{T}</top><width>8
 B=T+ROW*N+10
 o+=img(0,B,W,H-B,'FF11181A')+lab(40,B+12,W-80,56,30,TEXT,'$INFO[Container(3).ListItem.Property(help)]')+lab(40,B+76,W-80,44,26,GREY,'Left / Right or Cross: change      Circle or SELECT: close      Changes are saved right away')
 o+='</control>\n</controls>\n</window>\n'
-print('piede',B,H-B);open(sys.argv[1],'w').write(o)
+open(sys.argv[1],'w').write(o)
+
+# Info.xml: log e processi, stessa cornice
+def riga(f):
+    r=W-60;c='FFFFFFFF' if f else 'FFD0D0D0'
+    return (img(0,0,r,64,BLUE) if f else img(24,63,r-48,1,'18FFFFFF'))+lab(24,0,1040,64,30,c,'$INFO[ListItem.Label]')+lab(r-424,0,400,64,30,'FFFFFFFF' if f else LIGHT,'$INFO[ListItem.Label2]','right')
+def barra(i,x,y,h,v): return f'<control type="scrollbar" id="{i}"><left>{x}</left><top>{y}</top><width>8</width><height>{h}</height><orientation>vertical</orientation><showonepage>false</showonepage><texturesliderbackground colordiffuse="20FFFFFF">{M}white.png</texturesliderbackground><texturesliderbar colordiffuse="{BLUE}">{M}white.png</texturesliderbar><texturesliderbarfocus colordiffuse="{BLUE}">{M}white.png</texturesliderbarfocus><onleft>noop</onleft><onright>noop</onright><visible>{v}</visible></control>\n'
+L,T2='String.IsEqual(Window.Property(mode),list)','String.IsEqual(Window.Property(mode),text)'
+o='<?xml version="1.0" encoding="UTF-8"?>\n<window type="dialog">\n<defaultcontrol always="true">3</defaultcontrol>\n<controls>\n'
+o+=img(0,0,1920,1080,'B0000000')+f'<control type="group"><left>{X}</left><top>{Y}</top><width>{W}</width><height>{H}</height>\n'
+o+=img(0,0,W,H,TINT)+img(0,0,W,HEAD,BLUE)+lab(40,0,760,HEAD,40,'FFFFFFFF','$INFO[Window.Property(title)]')+lab(W-800,0,760,HEAD,26,'FFE0F4FA','$INFO[Window.Property(status)]','right')
+o+=f'<control type="list" id="3"><left>30</left><top>{HEAD+12}</top><width>{W-60}</width><height>768</height><orientation>vertical</orientation><onup>3</onup><ondown>3</ondown><onleft>noop</onleft><onright>noop</onright><pagecontrol>60</pagecontrol><scrolltime>120</scrolltime><visible>{L}</visible><itemlayout width="{W-60}" height="64">\n{riga(0)}</itemlayout><focusedlayout width="{W-60}" height="64">\n{riga(1)}</focusedlayout></control>\n'+barra(60,W-18,HEAD+12,768,L)
+o+=f'<control type="textbox" id="5"><left>36</left><top>{HEAD+16}</top><width>{W-90}</width><height>764</height><font>spdw24</font><textcolor>FFD8D8D8</textcolor><shadowcolor>00000000</shadowcolor><align>left</align><pagecontrol>61</pagecontrol><scrolltime>100</scrolltime><visible>{T2}</visible></control>\n'+barra(61,W-18,HEAD+12,768,T2)
+o+=img(0,H-92,W,92,'FF11181A')+lab(40,H-92,W-80,92,26,GREY,'$INFO[Window.Property(hint)]').replace('</control>',f'<visible>{L}</visible></control>')+lab(40,H-92,W-80,92,26,GREY,'Up / Down, L / R: scroll      Circle: back to the list').replace('</control>',f'<visible>{T2}</visible></control>')
+o+='</control>\n</controls>\n</window>\n'
+open(sys.argv[1].replace('Tweaks.xml','Info.xml'),'w').write(o)

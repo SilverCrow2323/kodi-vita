@@ -1,0 +1,72 @@
+"""Compiles the Python files of the installed add-ons, so that they open faster.  prepare.py <data folder>
+Runs at start-up. Progress: temp/prepare.progress (done|total|add-on). Done add-ons are kept in prepared.json."""
+import importlib.util
+import json
+import os
+import py_compile
+import sys
+import time
+
+HOME = sys.argv[1]
+PROGRESS = HOME + "/temp/prepare.progress"
+STATE = HOME + "/prepared.json"
+LIMIT = 120  # seconds: whatever is left continues at the next start
+
+
+def report(done, total, name):
+    with open(PROGRESS, "w") as f:
+        f.write("%d|%d|%s" % (done, total, name))
+
+
+def main():
+    try:
+        with open(STATE) as f:
+            state = json.load(f)
+    except Exception:
+        state = {}
+    base = HOME + "/addons"
+    todo = []
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        try:
+            st = os.stat("%s/%s/addon.xml" % (base, name))
+        except OSError:
+            continue
+        key = "%d-%d" % (st.st_mtime, st.st_size)
+        if state.get(name) == key:
+            continue
+        files = []
+        for folder, dirs, names in os.walk("%s/%s" % (base, name)):
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "tests", "test", ".git")]
+            files += [folder + "/" + n for n in names if n.endswith(".py")]
+        todo.append((name, key, files))
+    total = sum(len(t[2]) for t in todo)
+    done = made = failed = 0
+    start = shown = time.time()
+    for name, key, files in todo:
+        for path in files:
+            done += 1
+            if time.time() - shown > 0.4:
+                shown = time.time()
+                report(done, total, name)
+            if time.time() - start > LIMIT or os.path.exists(HOME + "/temp/prepare.stop"):
+                return report(total, total, "stopped, %d of %d files" % (done, total))
+            try:
+                if os.path.getmtime(importlib.util.cache_from_source(path)) >= os.path.getmtime(path):
+                    continue
+            except OSError:
+                pass
+            try:
+                py_compile.compile(path, doraise=True)
+                made += 1
+            except Exception:  # files for other Python versions: the add-on may never use them
+                failed += 1
+        state[name] = key
+        with open(STATE, "w") as f:
+            json.dump(state, f)
+    report(total, total, "%d files compiled, %d skipped" % (made, failed))
+
+
+try:
+    main()
+except BaseException as e:
+    report(0, 0, "error: %r" % (e,))

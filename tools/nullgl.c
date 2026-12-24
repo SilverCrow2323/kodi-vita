@@ -64,10 +64,6 @@ int glFramebufferTexture2D(void){return 0;}
 int glDeleteProgram(void){return 0;}
 int glCheckFramebufferStatus(int t){return 0x8CD5;}
 static void spy(const char*w,void**m,void*ra,unsigned*sp){static int n;if(m&&*m)return;if(n++>3)return;vita_bootlog("SPIA %s mutex %p nullo, da %p",w,m,ra);char b[420];int k=0;extern int snprintf(char*,unsigned,const char*,...);b[0]=0;for(int i=0;i<700&&k<36;i++){unsigned v=sp[i];if(v>0x81001000&&v<0x82ea0000&&(v&1)){snprintf(b+k*9%405,12,"%08x ",v);k++;}}vita_bootlog("pila %s",b);}
-int __real_pthread_mutex_lock(void**);int __real_pthread_mutex_unlock(void**);int __real_pthread_mutex_trylock(void**);
-int __wrap_pthread_mutex_lock(void**m){unsigned x;spy("lock",m,__builtin_return_address(0),&x);return __real_pthread_mutex_lock(m);}
-int __wrap_pthread_mutex_unlock(void**m){unsigned x;spy("unlock",m,__builtin_return_address(0),&x);return __real_pthread_mutex_unlock(m);}
-int __wrap_pthread_mutex_trylock(void**m){unsigned x;spy("trylock",m,__builtin_return_address(0),&x);return __real_pthread_mutex_trylock(m);}
 static void trace(const char*w,void*m,void*ra,unsigned*sp){vita_bootlog("SPIA %s %p, da %p",w,m,ra);char b[420];int k=0;b[0]=0;for(int i=0;i<900&&k<40;i++){unsigned v=sp[i];if(v>0x81001000&&v<0x82ea0000&&(v&1)){snprintf(b+k*9,12,"%08x ",v);k++;}}vita_bootlog("pila %s",b);}
 int __real_pthread_mutex_destroy(void**);int __wrap_pthread_mutex_destroy(void**m){static int n;unsigned x;if((unsigned)m>=0x82ea0000&&(unsigned)m<0x845d3000&&n++<2)trace("destroy",m,__builtin_return_address(0),&x);return __real_pthread_mutex_destroy(m);}
 void __real_exit(int);void __wrap_exit(int c){unsigned x;trace("exit",(void*)c,__builtin_return_address(0),&x);__real_exit(c);}

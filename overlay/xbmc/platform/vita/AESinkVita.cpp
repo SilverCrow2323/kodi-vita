@@ -60,7 +60,7 @@ bool CAESinkVita::Initialize(AEAudioFormat& format, std::string& device)
   m_port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_BGM, GRAIN, m_rate, SCE_AUDIO_OUT_MODE_STEREO);
   if (m_port < 0)
   {
-    CLog::Log(LOGERROR, "AESinkVita: apertura porta fallita ({:#x})", static_cast<unsigned>(m_port));
+    CLog::Log(LOGERROR, "AESinkVita: could not open the audio port ({:#x})", static_cast<unsigned>(m_port));
     return false;
   }
   int vol[2] = {SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB};

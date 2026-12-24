@@ -36,6 +36,7 @@
 #include <thread>
 #include <vector>
 
+#include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
 
@@ -57,6 +58,7 @@ enum Id
   DECODE,
   IMAGES,
   LIGHT_UI,
+  UPDATES,
   SAVED_COUNT
 };
 
@@ -75,11 +77,12 @@ Tweak tweaks[SAVED_COUNT] = {
     {"decode", "Video decoding", {"Best quality", "Fast", "Fastest"}, 1, 1},
     {"images", "Artwork size", {"Small", "Normal"}, 1, 1},
     {"lightui", "Light interface", {"Off", "On"}, 1, 1},
+    {"updates", "Updates", {"At start, once a day", "At every start", "In background", "Never"}, 0, 0},
 };
 
 std::atomic<bool> applyInterface{false};
+std::atomic<bool> applyUpdates{false};
 std::atomic<int> fps{0};
-bool firstRun = false;
 
 void Apply(int id)
 {
@@ -114,6 +117,9 @@ void Apply(int id)
       break;
     case LIGHT_UI:
       applyInterface = true;
+      break;
+    case UPDATES:
+      applyUpdates = true;
       break;
   }
 }
@@ -226,14 +232,17 @@ public:
         "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
         "Faster decoding skips some smoothing of the picture. Applies to the next video.",
         "Small artwork needs less memory with add-ons full of posters.",
-        "Removes sliding animations and big backdrops in the Kodi skin."};
+        "Removes sliding animations and big backdrops in the Kodi skin.",
+        "At start: add-ons update before Kodi opens, then nothing runs in background."};
     for (int i = 0; i < SAVED_COUNT; i++)
       Row(tweaks[i].key, i, tweaks[i].label, help[i]);
     if (CServiceBroker::GetAddonMgr().IsAddonInstalled(IPTV))
       Row("tv", LIVE_TV, "Live TV", "Off frees the memory of the channel list and guide.");
-    Row("updates", UPDATES, "Add-on updates", "Automatic updates at startup can use a lot of memory.");
+    Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Kodi.");
     Row("free", FREE, "Free memory now", "Drops artwork that is not on screen. Also happens by itself when memory is low.");
     Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
+    Row("cpu", PROCESSES, "Running processes", "What is using the CPU right now.");
+    Row("free", LOGS, "View logs", "This session, start-up, updates and errors.");
     Row("reset", RESET, "Recommended settings", "Goes back to the settings chosen for the PS Vita.");
     SetSelected(std::min(m_last, m_vecList->Size() - 1));
     SetProperty("build", "Kodi 21.3  |  build " SPDW_BUILD);
@@ -280,15 +289,17 @@ private:
   enum Action
   {
     LIVE_TV = SAVED_COUNT,
-    UPDATES,
+    UPDATE_NEXT,
     FREE,
     STOP_ADDONS,
+    PROCESSES,
+    LOGS,
     RESET,
     FULLSCREEN,
     STOP_VIDEO
   };
 
-  static bool HasChoice(int row) { return row <= UPDATES; }
+  static bool HasChoice(int row) { return row <= UPDATE_NEXT; }
 
   void Row(const char* icon, int id, const char* label, const char* help)
   {
@@ -306,11 +317,8 @@ private:
       return tweaks[row].options[tweaks[row].value];
     if (row == LIVE_TV)
       return busy ? "..." : CServiceBroker::GetAddonMgr().IsAddonDisabled(IPTV) ? "Off" : "On";
-    if (row == UPDATES)
-    {
-      static constexpr const char* names[] = {"Automatic", "Notify only", "Never"};
-      return names[std::clamp(Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES), 0, 2)];
-    }
+    if (row == UPDATE_NEXT)
+      return m_updateNext ? "Yes" : "No";
     if (row == FREE && m_freed >= 0)
       return StringUtils::Format("{} MB freed", m_freed);
     if (row == STOP_ADDONS && m_stopped)
@@ -320,23 +328,12 @@ private:
     return "";
   }
 
-  static std::shared_ptr<CSettings> Settings()
-  {
-    return CServiceBroker::GetSettingsComponent()->GetSettings();
-  }
-
   static bool IsDefault()
   {
     for (const auto& t : tweaks)
       if (t.value != t.recommended)
         return false;
-    return Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES) == 1;
-  }
-
-  static void SetUpdates(int value)
-  {
-    Settings()->SetInt(CSettings::SETTING_ADDONS_AUTOUPDATES, value);
-    Settings()->Save();
+    return true;
   }
 
   void Run(int idx, int step)
@@ -362,8 +359,21 @@ private:
             else
               addons.DisableAddon(IPTV, ADDON::AddonDisabledReason::USER);
           });
-    else if (row == UPDATES)
-      SetUpdates((Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES) + step + 3) % 3);
+    else if (row == UPDATE_NEXT)
+    {
+      constexpr const char* FLAG = "ux0:data/kodi-spdw/update.now";
+      m_updateNext = !m_updateNext;
+      if (!m_updateNext)
+        sceIoRemove(FLAG);
+      else if (FILE* f = fopen(FLAG, "w"))
+        fclose(f);
+    }
+    else if (row == PROCESSES || row == LOGS)
+    {
+      Close();
+      row == LOGS ? VITA::OpenLogs() : VITA::OpenProcesses();
+      return;
+    }
     else if (row == FREE)
     {
       const int before = HeapUsed();
@@ -383,7 +393,6 @@ private:
         Apply(i);
       }
       Save();
-      SetUpdates(1);
     }
     else
     {
@@ -398,6 +407,7 @@ private:
   int m_last = 0;
   int m_freed = -1;
   bool m_stopped = false;
+  bool m_updateNext = false;
 };
 
 CTweaksDialog* Dialog()
@@ -425,14 +435,29 @@ void VITA::LoadTweaks()
     fclose(f);
   }
   else
-  {
     Save();
-    firstRun = true;
-  }
   for (int i = 0; i < SAVED_COUNT; i++)
     Apply(i);
-  vita_bootlog("tweaks: cpu %d, quality %d, decode %d, images %d, light interface %d", tweaks[CPU].value,
-               tweaks[QUALITY].value, tweaks[DECODE].value, tweaks[IMAGES].value, tweaks[LIGHT_UI].value);
+  vita_bootlog("tweaks: cpu %d, quality %d, decode %d, images %d, light interface %d, updates %d", tweaks[CPU].value,
+               tweaks[QUALITY].value, tweaks[DECODE].value, tweaks[IMAGES].value, tweaks[LIGHT_UI].value,
+               tweaks[UPDATES].value);
+}
+
+int VITA::UpdateMode()
+{
+  return tweaks[UPDATES].value;
+}
+
+void VITA::ApplyUpdateMode()
+{
+  applyUpdates = false;
+  // Kodi lavora in sottofondo solo se richiesto: 0 = automatico, 2 = mai
+  const int want = UpdateMode() == UPDATE_BACKGROUND ? 0 : 2;
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  if (settings->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES) == want)
+    return;
+  settings->SetInt(CSettings::SETTING_ADDONS_AUTOUPDATES, want);
+  settings->Save();
 }
 
 void VITA::ToggleTweaksMenu()
@@ -440,6 +465,12 @@ void VITA::ToggleTweaksMenu()
   auto* dialog = Dialog();
   if (!dialog)
     return;
+  if (auto* info = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialog>(WINDOW_INFO);
+      info && info->IsDialogRunning())
+  {
+    info->Close();
+    return;
+  }
   if (dialog->IsDialogRunning())
     dialog->Close();
   else // per messaggio, cosi' si apre fuori dalla lettura dei pulsanti
@@ -473,11 +504,9 @@ void VITA::TweaksTick()
   }
   if (auto* dialog = Dialog(); dialog && dialog->IsDialogRunning())
     dialog->Refresh();
-  if (firstRun) // aggiornare gli add-on da soli all'avvio puo' riempire la memoria: solo avviso
-  {
-    firstRun = false;
-    CServiceBroker::GetSettingsComponent()->GetSettings()->SetInt(CSettings::SETTING_ADDONS_AUTOUPDATES, 1);
-  }
+  InfoTick();
+  if (applyUpdates)
+    ApplyUpdateMode();
   if (applyInterface.exchange(false))
   {
     const char* command = tweaks[LIGHT_UI].value ? "Skin.SetBool(" : "Skin.Reset(";

@@ -14,7 +14,7 @@ O = here / 'obj'; U = O / 'u'; U.mkdir(parents=True, exist_ok=True)
 for lv in ('O2', 'Os'):
     subprocess.run(['make', '-s', '-f', 'build.mk', *args, f'{O}/pch-{lv}/pch.h.gch'], cwd=here, check=True)
 state_f = O / 'state.json'; state = json.loads(state_f.read_text()) if state_f.exists() else {}
-FAST = ('xbmc/cores/', 'xbmc/guilib/', 'xbmc/rendering/', 'xbmc/utils/')
+FAST = ('xbmc/cores/', 'xbmc/guilib/', 'xbmc/rendering/', 'xbmc/utils/', 'xbmc/threads/', 'xbmc/interfaces/info/', 'xbmc/GUIInfoManager', 'xbmc/dbwrappers/', 'xbmc/platform/posix/threads/')
 srcs = [l.strip() for l in (here / 'sources.txt').read_text().splitlines() if l.strip()]
 done = {f for v in state.values() for f in v}
 q = queue.LifoQueue(); lock = threading.Lock(); failed = {}; left = [0]

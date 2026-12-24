@@ -2,7 +2,7 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 9** (experimental).
+By **SPDW Factory Lab**. Current version: **build 10** (experimental, first public test release).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -20,15 +20,15 @@ By **SPDW Factory Lab**. Current version: **build 9** (experimental).
 | Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
 | Network | HTTP and HTTPS with Kodi's certificate bundle, JSON-RPC on port 9090 |
-| Vita extras | SPDW Tweaks menu, automatic memory cleanup, on-screen error report with logs |
+| Vita extras | SPDW Tweaks menu, start-up updates, log and process viewers, automatic memory cleanup |
 
 ### Status
 
 | Checked on | Result |
 | --- | --- |
-| Real PS Vita (builds 6 and 7) | Interface, add-ons and channel lists work. Build 7 ran out of memory on large artwork; builds 8 and 9 address that |
-| Vita3K emulator, without graphics (build 9) | Start-up, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | Smooth playback, audio and build 9 itself on a real console |
+| Real PS Vita (builds 6 and 7) | Interface, add-ons and channel lists work. Build 7 ran out of memory on large artwork, which later builds address. Later builds were still slow; build 10 removes heavy background work found in the logs |
+| Vita3K emulator, without graphics (build 10) | Start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | Smooth playback, audio, speed and build 10 itself on a real console |
 
 ### Not available
 
@@ -42,10 +42,8 @@ Hardware H.264 decoding, `ctypes`, PyCryptodome, `inputstream.adaptive` (so no D
 
 ## Installation
 
-There is no prebuilt package in this repository: [build the VPK](#building) first.
-
-1. Copy the `.vpk` to the Vita and install it with VitaShell.
-2. Start **Kodi SPDW** from the LiveArea.
+1. Download the `.vpk` from [Releases](https://github.com/SilverCrow2323/kodi-vita/releases), copy it to the Vita and install it with VitaShell. You can also [build it yourself](#building).
+2. Start **Kodi SPDW** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
 
 Installing a newer build over an old one keeps your settings and add-ons. Everything the app writes is in `ux0:data/kodi-spdw/`.
 
@@ -76,11 +74,18 @@ A native window that works with every skin and over a playing video. It shows CP
 | Artwork size | Small, **Normal** |
 | Light interface | Off, **On** |
 | Live TV | Off, **On** |
-| Add-on updates | Automatic, **Notify only**, Never |
+| Updates | **At start, once a day**, At every start, In background, Never |
 
-It can also free memory, stop running add-ons and go back to the recommended settings.
+It can also free memory, stop running add-ons, go back to the recommended settings, and open:
+
+- **View logs**: this session, the previous one, start-up, updates and errors.
+- **Running processes**: CPU use of each thread, measured only while the window is open.
 
 Skins and keymaps can open it with the built-in command `VitaTweaks`.
+
+### Start-up updates
+
+Before Kodi opens, a progress screen checks the repositories, updates add-ons and their dependencies, compiles add-on code so it opens faster, and loads the TV channels. In this mode Kodi's own background updates stay off. Circle skips it and opens Kodi right away. The result is written to `update.log`.
 
 ### If playback stutters
 
@@ -121,6 +126,8 @@ PILLOW_SRC=$PWD/work/src/pillow \
 
 The result is `Kodi_SPDW.vpk`.
 
+For a package you want to share, run `package.sh` with `PUBLIC=1`: it leaves out the add-ons below, your own playlist and the Kodi logo.
+
 `./addons.sh` is optional: it downloads SlyGuy's Pluto TV and Samsung TV Plus add-ons into `extra/`, and `package.sh` then includes them. Those add-ons do not declare a licence, so **do not redistribute a VPK that contains them**.
 
 ### Repository layout
@@ -143,6 +150,7 @@ Open an issue with your console model and firmware, what you were doing, and the
 
 - `boot.log` (and `boot.old.log`, from the previous start)
 - `temp/kodi.log`
+- `update.log`, for add-on update problems
 
 Remove passwords, account tokens and private playlist links from the logs before you post them.
 

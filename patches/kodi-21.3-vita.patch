@@ -28,6 +28,37 @@ index b348084..ee45d82 100644
      if ( (strFilename[1] == ':') || (strFilename[0] == '/') )
  #else
      if ( strFilename[1] == ':' || (strFilename[0] == '\\' && strFilename[1] == '\\'))
+diff --git a/xbmc/addons/RepositoryUpdater.cpp b/xbmc/addons/RepositoryUpdater.cpp
+index c662e9f..03fe89a 100644
+--- a/xbmc/addons/RepositoryUpdater.cpp
++++ b/xbmc/addons/RepositoryUpdater.cpp
+@@ -246,6 +246,12 @@ void CRepositoryUpdater::CheckForUpdates(const ADDON::RepositoryPtr& repo, bool
+   }
+ }
+ 
++bool CRepositoryUpdater::UpdateNow(const RepositoryPtr& repo)
++{
++  CRepositoryUpdateJob job(repo);
++  return job.DoWork();
++}
++
+ void CRepositoryUpdater::Await()
+ {
+   m_doneEvent.Wait();
+diff --git a/xbmc/addons/RepositoryUpdater.h b/xbmc/addons/RepositoryUpdater.h
+index 6744807..2c96f8a 100644
+--- a/xbmc/addons/RepositoryUpdater.h
++++ b/xbmc/addons/RepositoryUpdater.h
+@@ -49,6 +49,9 @@ public:
+    */
+   bool CheckForUpdates(bool showProgress=false);
+ 
++  /** Check a single repository in the calling thread. */
++  static bool UpdateNow(const ADDON::RepositoryPtr& repo);
++
+   /**
+    * Wait for any pending/in-progress updates to complete.
+    */
 diff --git a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
 index 95ecac1..9017903 100644
 --- a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
@@ -54,6 +85,42 @@ index 95ecac1..9017903 100644
      "android",
  #if defined(__ARM_ARCH_7A__)
      "android-armv7",
+diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
+index a05ffab..9979473 100644
+--- a/xbmc/application/Application.cpp
++++ b/xbmc/application/Application.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "Application.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/StartupUpdate.h"
++#endif
++
+ #include "Autorun.h"
+ #include "CompileInfo.h"
+ #include "DatabaseManager.h"
+@@ -736,6 +740,10 @@ bool CApplication::Initialize()
+       }
+     }
+ 
++#if defined(TARGET_VITA)
++    VITA::StartupUpdate();
++#endif
++
+     // Start splashscreen and load skin
+     CServiceBroker::GetRenderSystem()->ShowSplash("");
+     skinHandling->m_confirmSkinChange = true;
+@@ -807,6 +815,9 @@ bool CApplication::Initialize()
+   {
+     CLog::Log(LOGERROR, "Application - Init3 failed");
+   }
++#if defined(TARGET_VITA)
++  VITA::StartupUpdateFinish();
++#endif
+ 
+   g_sysinfo.Refresh();
+ 
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
 index d66378f..02be069 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
@@ -175,6 +242,25 @@ index c42f8f3..7157c50 100644
    m_messageQueue.SetMaxTimeSize(8.0);
  
    m_iDroppedFrames = 0;
+diff --git a/xbmc/dbwrappers/Database.cpp b/xbmc/dbwrappers/Database.cpp
+index dc17d4d..9c7e239 100644
+--- a/xbmc/dbwrappers/Database.cpp
++++ b/xbmc/dbwrappers/Database.cpp
+@@ -649,7 +649,14 @@ bool CDatabase::Connect(const std::string& dbName, const DatabaseSettings& dbSet
+     if (dbSettings.type == "sqlite3")
+     {
+       m_pDS->exec("PRAGMA cache_size=4096\n");
++#if defined(TARGET_VITA)
++      // la scheda e' lenta: il file di ripristino resta, ma non si crea, svuota e cancella ogni volta
++      m_pDS->exec("PRAGMA synchronous='OFF'\n");
++      m_pDS->exec("PRAGMA journal_mode='PERSIST'\n");
++      m_pDS->exec("PRAGMA temp_store='MEMORY'\n");
++#else
+       m_pDS->exec("PRAGMA synchronous='NORMAL'\n");
++#endif
+       m_pDS->exec("PRAGMA count_changes='OFF'\n");
+     }
+   }
 diff --git a/xbmc/filesystem/FileCache.cpp b/xbmc/filesystem/FileCache.cpp
 index 94f7bd9..8afda60 100644
 --- a/xbmc/filesystem/FileCache.cpp
@@ -247,7 +333,7 @@ index 33e00a1..c67e1f2 100644
    {
      avformat_close_input(&m_fctx);
 diff --git a/xbmc/guilib/GUIWindowManager.cpp b/xbmc/guilib/GUIWindowManager.cpp
-index a43e23f..3419282 100644
+index a43e23f..2c7bb86 100644
 --- a/xbmc/guilib/GUIWindowManager.cpp
 +++ b/xbmc/guilib/GUIWindowManager.cpp
 @@ -63,6 +63,9 @@
@@ -260,22 +346,24 @@ index a43e23f..3419282 100644
  #include "windows/GUIWindowStartup.h"
  #include "windows/GUIWindowSystemInfo.h"
  
-@@ -289,6 +292,9 @@ void CGUIWindowManager::CreateWindows()
+@@ -289,6 +292,10 @@ void CGUIWindowManager::CreateWindows()
    Add(new CGUIDialogPVRGuideControls);
  
    Add(new CGUIDialogSelect);
 +#if defined(TARGET_VITA)
 +  Add(VITA::CreateTweaksWindow());
++  Add(VITA::CreateInfoWindow());
 +#endif
    Add(new CGUIDialogColorPicker);
    Add(new CGUIDialogMusicInfo);
    Add(new CGUIDialogOK);
-@@ -357,6 +363,9 @@ bool CGUIWindowManager::DestroyWindows()
+@@ -357,6 +364,10 @@ bool CGUIWindowManager::DestroyWindows()
      DestroyWindow(WINDOW_DIALOG_MUSIC_OSD);
      DestroyWindow(WINDOW_DIALOG_VIS_PRESET_LIST);
      DestroyWindow(WINDOW_DIALOG_SELECT);
 +#if defined(TARGET_VITA)
 +    DestroyWindow(VITA::WINDOW_TWEAKS);
++    DestroyWindow(VITA::WINDOW_INFO);
 +#endif
      DestroyWindow(WINDOW_DIALOG_OK);
      DestroyWindow(WINDOW_DIALOG_KEYBOARD);
@@ -345,15 +433,16 @@ index cfc506d..2e36b79 100644
    for (unsigned int y = 0; y < m_imageHeight; y++)
    {
 diff --git a/xbmc/input/WindowTranslator.cpp b/xbmc/input/WindowTranslator.cpp
-index c8c4837..366f631 100644
+index c8c4837..e0c2a03 100644
 --- a/xbmc/input/WindowTranslator.cpp
 +++ b/xbmc/input/WindowTranslator.cpp
-@@ -116,6 +116,9 @@ const CWindowTranslator::WindowMapByName CWindowTranslator::WindowMappingByName
+@@ -116,6 +116,10 @@ const CWindowTranslator::WindowMapByName CWindowTranslator::WindowMappingByName
      {"infoprovidersettings", WINDOW_DIALOG_INFOPROVIDER_SETTINGS},
      {"teletext", WINDOW_DIALOG_OSD_TELETEXT},
      {"selectdialog", WINDOW_DIALOG_SELECT},
 +#if defined(TARGET_VITA)
 +    {"vitatweaks", 12020},
++    {"vitainfo", 12021},
 +#endif
      {"musicinformation", WINDOW_DIALOG_MUSIC_INFO},
      {"okdialog", WINDOW_DIALOG_OK},
@@ -388,6 +477,32 @@ index dfec66d..4a907ed 100644
             {"extract", {"Extracts the specified archive", 1, Extract}},
             {"mute", {"Mute the player", 0, Mute}},
             {"notifyall", {"Notify all connected clients", 2, NotifyAll}},
+diff --git a/xbmc/interfaces/generic/LanguageInvokerThread.cpp b/xbmc/interfaces/generic/LanguageInvokerThread.cpp
+index 67f3d14..b4131bb 100644
+--- a/xbmc/interfaces/generic/LanguageInvokerThread.cpp
++++ b/xbmc/interfaces/generic/LanguageInvokerThread.cpp
+@@ -8,6 +8,11 @@
+ 
+ #include "LanguageInvokerThread.h"
+ 
++#if defined(TARGET_VITA)
++#include "addons/IAddon.h"
++#include "platform/vita/BootLog.h"
++#endif
++
+ #include "ScriptInvocationManager.h"
+ 
+ #include <utility>
+@@ -104,6 +109,9 @@ void CLanguageInvokerThread::Process()
+   do
+   {
+     m_restart = false;
++#if defined(TARGET_VITA)
++    vita_thread_name(m_addon ? m_addon->ID().c_str() : "Python script");
++#endif
+     m_invoker->Execute(m_script, m_args);
+ 
+     if (m_invoker->GetState() != InvokerStateScriptDone)
 diff --git a/xbmc/interfaces/python/XBPython.cpp b/xbmc/interfaces/python/XBPython.cpp
 index 5fdd176..4c019d9 100644
 --- a/xbmc/interfaces/python/XBPython.cpp
@@ -432,6 +547,36 @@ index 5fdd176..4c019d9 100644
      Py_Initialize();
  
  #if PY_VERSION_HEX < 0x03070000
+diff --git a/xbmc/platform/posix/threads/ThreadImplPosix.cpp b/xbmc/platform/posix/threads/ThreadImplPosix.cpp
+index ae5b849..20b409e 100644
+--- a/xbmc/platform/posix/threads/ThreadImplPosix.cpp
++++ b/xbmc/platform/posix/threads/ThreadImplPosix.cpp
+@@ -17,12 +17,25 @@ std::unique_ptr<IThreadImpl> IThreadImpl::CreateThreadImpl(std::thread::native_h
+   return std::make_unique<CThreadImplPosix>(handle);
+ }
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootLog.h"
++
++#include <psp2/kernel/threadmgr.h>
++#endif
++
+ CThreadImplPosix::CThreadImplPosix(std::thread::native_handle_type handle) : IThreadImpl(handle)
+ {
+ }
+ 
+ void CThreadImplPosix::SetThreadInfo(const std::string& name)
+ {
++#if defined(TARGET_VITA)
++  vita_thread_name(name.c_str());
++  // l'audio non deve mai aspettare: numero piu' basso = passa prima (i thread normali hanno 159)
++  if (name.find("AESink") != std::string::npos || name.find("ActiveAE") != std::string::npos ||
++      name == "VideoPlayerAudio")
++    sceKernelChangeThreadPriority(0, 130);
++#endif
+ #if defined(TARGET_DARWIN)
+   pthread_setname_np(name.c_str());
+ #endif
 diff --git a/xbmc/platform/xbmc.cpp b/xbmc/platform/xbmc.cpp
 index a6de8fb..58e2d1d 100644
 --- a/xbmc/platform/xbmc.cpp
@@ -481,6 +626,60 @@ index a6de8fb..58e2d1d 100644
    status = g_application.Run();
  
  #ifdef TARGET_WINDOWS_DESKTOP
+diff --git a/xbmc/pvr/PVRManager.cpp b/xbmc/pvr/PVRManager.cpp
+index 47bc3a4..3ddef16 100644
+--- a/xbmc/pvr/PVRManager.cpp
++++ b/xbmc/pvr/PVRManager.cpp
+@@ -530,6 +530,10 @@ void CPVRManager::Process()
+     // In case any new client connected, load from db and fetch data update from new client(s)
+     UpdateComponents(ManagerState::STATE_STARTED);
+ 
++#if defined(TARGET_VITA)
++    // un accesso al database per ogni canale: con 900 canali tiene occupata la scheda per minuti
++    cachedImagesCleanupTimeout.Set(12h);
++#endif
+     if (cachedImagesCleanupTimeout.IsTimePast())
+     {
+       // We don't know for sure what to delete if there are not (yet) connected clients
+diff --git a/xbmc/pvr/epg/EpgContainer.cpp b/xbmc/pvr/epg/EpgContainer.cpp
+index 4e20f79..18e78e1 100644
+--- a/xbmc/pvr/epg/EpgContainer.cpp
++++ b/xbmc/pvr/epg/EpgContainer.cpp
+@@ -267,6 +267,9 @@ bool CPVREpgContainer::PersistAll(unsigned int iMaxTimeslice) const
+     // Note: We must lock the db the whole time, otherwise races may occur.
+     database->Lock();
+ 
++#if defined(TARGET_VITA)
++    database->BeginTransaction(); // una scrittura sola invece di una per canale
++#endif
+     XbmcThreads::EndTime<> processTimeslice{std::chrono::milliseconds(iMaxTimeslice)};
+     for (const auto& epg : changedEpgs)
+     {
+@@ -282,8 +285,14 @@ bool CPVREpgContainer::PersistAll(unsigned int iMaxTimeslice) const
+         {
+           CLog::LogFC(LOGDEBUG, LOGEPG, "EPG Container: committing {} queries in loop.",
+                       queryCount);
++#if defined(TARGET_VITA)
++          database->CommitTransaction();
++#endif
+           database->CommitDeleteQueries();
+           database->CommitInsertQueries();
++#if defined(TARGET_VITA)
++          database->BeginTransaction();
++#endif
+           CLog::LogFC(LOGDEBUG, LOGEPG, "EPG Container: committed {} queries in loop.", queryCount);
+         }
+       }
+@@ -291,6 +300,9 @@ bool CPVREpgContainer::PersistAll(unsigned int iMaxTimeslice) const
+       epg->Unlock();
+     }
+ 
++#if defined(TARGET_VITA)
++    database->CommitTransaction();
++#endif
+     if (bReturn)
+     {
+       database->CommitDeleteQueries();
 diff --git a/xbmc/utils/log.cpp b/xbmc/utils/log.cpp
 index 24bd507..194e0c7 100644
 --- a/xbmc/utils/log.cpp
