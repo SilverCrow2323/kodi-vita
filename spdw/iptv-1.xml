@@ -1,0 +1,12 @@
+<settings version="2">
+    <setting id="kodi_addon_instance_name">My playlist</setting>
+    <setting id="kodi_addon_instance_enabled">false</setting>
+    <setting id="m3uPathType">1</setting>
+    <setting id="m3uUrl">https://example.com/playlist.m3u</setting>
+    <setting id="m3uCache">true</setting>
+    <setting id="startNum">1</setting>
+    <setting id="epgPathType">1</setting>
+    <setting id="epgCache">true</setting>
+    <setting id="catchupEnabled">false</setting>
+    <setting id="timeshiftEnabled">false</setting>
+</settings>

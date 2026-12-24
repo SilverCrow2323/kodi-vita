@@ -1,0 +1,487 @@
+/*
+ *  Kodi per PS Vita - SPDW Factory Lab
+ *  SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#include "Tweaks.h"
+
+#include "BootLog.h"
+#include "FileItem.h"
+#include "GUILargeTextureManager.h"
+#include "ServiceBroker.h"
+#include "addons/AddonManager.h"
+#include "addons/addoninfo/AddonInfo.h"
+#include "application/ApplicationComponents.h"
+#include "application/ApplicationPlayer.h"
+#include "dialogs/GUIDialogSelect.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
+#include "guilib/GUIFontManager.h"
+#include "guilib/GUIFont.h"
+#include "guilib/GUIMessage.h"
+#include "guilib/TextureManager.h"
+#include "input/actions/Action.h"
+#include "input/actions/ActionIDs.h"
+#include "interfaces/generic/ScriptInvocationManager.h"
+#include "messaging/ApplicationMessenger.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
+#include "utils/StringUtils.h"
+#include "utils/Variant.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <malloc.h>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <psp2/kernel/processmgr.h>
+#include <psp2/power.h>
+
+extern "C"
+{
+extern int vita_max_pixels, vita_max_bandwidth, vita_skip_loop_filter, vita_image_side;
+extern int _newlib_heap_size_user;
+}
+
+namespace
+{
+constexpr const char* INI = "ux0:data/kodi-spdw/tweaks.ini";
+constexpr const char* IPTV = "pvr.iptvsimple";
+
+enum Id
+{
+  CPU,
+  QUALITY,
+  DECODE,
+  IMAGES,
+  LIGHT_UI,
+  SAVED_COUNT
+};
+
+struct Tweak
+{
+  const char* key;
+  const char* label;
+  std::vector<const char*> options;
+  int value;
+  int recommended;
+};
+
+Tweak tweaks[SAVED_COUNT] = {
+    {"cpu", "Console speed", {"Full (444 MHz)", "Balanced (333 MHz)", "Battery saver (222 MHz)"}, 0, 0},
+    {"quality", "Maximum stream quality", {"240p", "360p", "480p", "544p"}, 2, 2},
+    {"decode", "Video decoding", {"Best quality", "Fast", "Fastest"}, 1, 1},
+    {"images", "Artwork size", {"Small", "Normal"}, 1, 1},
+    {"lightui", "Light interface", {"Off", "On"}, 1, 1},
+};
+
+std::atomic<bool> applyInterface{false};
+std::atomic<int> fps{0};
+bool firstRun = false;
+
+void Apply(int id)
+{
+  const int v = tweaks[id].value;
+  switch (id)
+  {
+    case CPU:
+    {
+      static constexpr int arm[] = {444, 333, 222}, gpu[] = {222, 166, 111};
+      scePowerSetArmClockFrequency(arm[v]);
+      scePowerSetBusClockFrequency(v == 2 ? 166 : 222);
+      scePowerSetGpuClockFrequency(gpu[v]);
+      scePowerSetGpuXbarClockFrequency(v == 2 ? 111 : 166);
+      break;
+    }
+    case QUALITY:
+    {
+      static constexpr int pixels[] = {426 * 240, 640 * 360, 854 * 480, 1024 * 576};
+      static constexpr int rate[] = {700000, 1300000, 2500000, 3500000};
+      vita_max_pixels = pixels[v];
+      vita_max_bandwidth = rate[v];
+      break;
+    }
+    case DECODE:
+    {
+      static constexpr int skip[] = {0, 8, 48}; // AVDISCARD_DEFAULT, NONREF, ALL
+      vita_skip_loop_filter = skip[v];
+      break;
+    }
+    case IMAGES:
+      vita_image_side = v ? 1024 : 512;
+      break;
+    case LIGHT_UI:
+      applyInterface = true;
+      break;
+  }
+}
+
+void Save()
+{
+  FILE* f = fopen(INI, "w");
+  if (!f)
+    return;
+  for (const auto& t : tweaks)
+    fprintf(f, "%s=%d\n", t.key, t.value);
+  fclose(f);
+}
+
+int HeapUsed()
+{
+  return mallinfo().uordblks;
+}
+
+bool IsVideoPlaying()
+{
+  const auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
+  return player && player->IsPlayingVideo();
+}
+
+void Builtin(const std::string& command)
+{
+  CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr, command);
+}
+
+void FreeImages()
+{
+  auto* gui = CServiceBroker::GetGUI();
+  gui->GetLargeTextureManager().CleanupUnusedImages(true);
+  gui->GetTextureManager().FreeUnusedTextures();
+}
+
+/* Lavori che possono durare: fuori dal thread dell'interfaccia, uno per volta. */
+std::atomic<bool> busy{false};
+template<typename F>
+void Background(F work)
+{
+  if (busy.exchange(true))
+    return;
+  try
+  {
+    std::thread(
+        [work]
+        {
+          try
+          {
+            work();
+          }
+          catch (const std::exception& e)
+          {
+            vita_bootlog("tweaks: %s", e.what());
+          }
+          busy = false;
+        })
+        .detach();
+  }
+  catch (const std::exception& e)
+  {
+    vita_bootlog("tweaks: %s", e.what());
+    busy = false;
+  }
+}
+
+constexpr const char* MEDIA = "special://xbmc/media/tweaks/";
+constexpr int LIST = 3;
+constexpr int MEMORY_BAR = 20;
+
+/* Finestra con grafica propria (media/tweaks/Tweaks.xml, generato da spdw/tweaks.py): uguale in ogni skin. */
+class CTweaksDialog : public CGUIDialogSelect
+{
+public:
+  CTweaksDialog() : CGUIDialogSelect(VITA::WINDOW_TWEAKS)
+  {
+    SetProperty("xmlfile", std::string(MEDIA) + "Tweaks.xml");
+    m_loadType = KEEP_IN_MEMORY; // si chiude mentre un suo controllo sta ancora gestendo il pulsante
+    m_res.iWidth = 1920;
+    m_res.iHeight = 1080;
+    m_res.fPixelRatio = 1.0f;
+    m_res.Overscan.right = 1920;
+    m_res.Overscan.bottom = 1080;
+    SetCoordsRes(m_res);
+  }
+
+  void AllocResources(bool forceLoad = false) override
+  {
+    for (const int size : {26, 30, 34, 40}) // cambiare skin le cancella: LoadTTF non ripete quelle presenti
+      g_fontManager.LoadTTF("spdw" + std::to_string(size),
+                            "special://xbmc/addons/skin.estuary/fonts/NotoSans-Regular.ttf", 0xFFF0F0F0, 0,
+                            size, FONT_STYLE_NORMAL, false, 1.0f, 1.0f, &m_res);
+    SetCoordsRes(m_res);
+    CGUIDialogSelect::AllocResources(forceLoad);
+  }
+
+  void OnInitWindow() override
+  {
+    Reset();
+    m_rows.clear();
+    if (IsVideoPlaying())
+    {
+      Row("full", FULLSCREEN, "Full screen video", "Switch between the menus and the video.");
+      Row("stop", STOP_VIDEO, "Stop video", "Stops playback and gives its memory back.");
+    }
+    static constexpr const char* help[SAVED_COUNT] = {
+        "Full is the smoothest. Lower speeds save battery.",
+        "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
+        "Faster decoding skips some smoothing of the picture. Applies to the next video.",
+        "Small artwork needs less memory with add-ons full of posters.",
+        "Removes sliding animations and big backdrops in the Kodi skin."};
+    for (int i = 0; i < SAVED_COUNT; i++)
+      Row(tweaks[i].key, i, tweaks[i].label, help[i]);
+    if (CServiceBroker::GetAddonMgr().IsAddonInstalled(IPTV))
+      Row("tv", LIVE_TV, "Live TV", "Off frees the memory of the channel list and guide.");
+    Row("updates", UPDATES, "Add-on updates", "Automatic updates at startup can use a lot of memory.");
+    Row("free", FREE, "Free memory now", "Drops artwork that is not on screen. Also happens by itself when memory is low.");
+    Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
+    Row("reset", RESET, "Recommended settings", "Goes back to the settings chosen for the PS Vita.");
+    SetSelected(std::min(m_last, m_vecList->Size() - 1));
+    SetProperty("build", "Kodi 21.3  |  build " SPDW_BUILD);
+    Refresh();
+    CGUIDialogSelect::OnInitWindow();
+    Refresh(); // la barra della memoria esiste solo ora
+  }
+
+  bool OnAction(const CAction& action) override
+  {
+    if (action.GetID() == ACTION_MOVE_LEFT || action.GetID() == ACTION_MOVE_RIGHT)
+    {
+      const int i = m_viewControl.GetSelectedItem();
+      if (i >= 0 && i < static_cast<int>(m_rows.size()) && HasChoice(m_rows[i]))
+        Run(i, action.GetID() == ACTION_MOVE_LEFT ? -1 : 1);
+      return true;
+    }
+    return CGUIDialogSelect::OnAction(action);
+  }
+
+  void Refresh()
+  {
+    SetProperty("cpu", StringUtils::Format("{} MHz", scePowerGetArmClockFrequency()));
+    SetProperty("fps", StringUtils::Format("{} fps", fps.load()));
+    const int used = HeapUsed() >> 20, total = _newlib_heap_size_user >> 20;
+    SetProperty("ram", StringUtils::Format("{} / {} MB", used, total));
+    SetProperty("battery", StringUtils::Format("{}%{}", scePowerGetBatteryLifePercent(),
+                                               scePowerIsBatteryCharging() ? "  charging" : ""));
+    CGUIMessage bar(GUI_MSG_ITEM_SELECT, GetID(), MEMORY_BAR, used * 100 / total);
+    OnMessage(bar);
+    for (int i = 0; i < std::min<int>(m_vecList->Size(), m_rows.size()); i++)
+      m_vecList->Get(i)->SetLabel2(Value(m_rows[i]));
+  }
+
+protected:
+  void OnSelect(int idx) override
+  {
+    m_vecList->Get(idx)->Select(false);
+    if (idx < static_cast<int>(m_rows.size()))
+      Run(idx, 1);
+  }
+
+private:
+  enum Action
+  {
+    LIVE_TV = SAVED_COUNT,
+    UPDATES,
+    FREE,
+    STOP_ADDONS,
+    RESET,
+    FULLSCREEN,
+    STOP_VIDEO
+  };
+
+  static bool HasChoice(int row) { return row <= UPDATES; }
+
+  void Row(const char* icon, int id, const char* label, const char* help)
+  {
+    auto item = std::make_shared<CFileItem>(label);
+    item->SetArt("icon", std::string(MEDIA) + icon + ".png");
+    item->SetProperty("help", help);
+    item->SetProperty("choice", HasChoice(id) ? "1" : "");
+    m_vecList->Add(item);
+    m_rows.push_back(id);
+  }
+
+  std::string Value(int row) const
+  {
+    if (row < SAVED_COUNT)
+      return tweaks[row].options[tweaks[row].value];
+    if (row == LIVE_TV)
+      return busy ? "..." : CServiceBroker::GetAddonMgr().IsAddonDisabled(IPTV) ? "Off" : "On";
+    if (row == UPDATES)
+    {
+      static constexpr const char* names[] = {"Automatic", "Notify only", "Never"};
+      return names[std::clamp(Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES), 0, 2)];
+    }
+    if (row == FREE && m_freed >= 0)
+      return StringUtils::Format("{} MB freed", m_freed);
+    if (row == STOP_ADDONS && m_stopped)
+      return busy ? "..." : "Done";
+    if (row == RESET && IsDefault())
+      return "In use";
+    return "";
+  }
+
+  static std::shared_ptr<CSettings> Settings()
+  {
+    return CServiceBroker::GetSettingsComponent()->GetSettings();
+  }
+
+  static bool IsDefault()
+  {
+    for (const auto& t : tweaks)
+      if (t.value != t.recommended)
+        return false;
+    return Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES) == 1;
+  }
+
+  static void SetUpdates(int value)
+  {
+    Settings()->SetInt(CSettings::SETTING_ADDONS_AUTOUPDATES, value);
+    Settings()->Save();
+  }
+
+  void Run(int idx, int step)
+  {
+    m_last = idx;
+    const int row = m_rows[idx];
+    if (row < SAVED_COUNT)
+    {
+      Tweak& t = tweaks[row];
+      const int count = t.options.size();
+      t.value = (t.value + step + count) % count;
+      Apply(row);
+      Save();
+      vita_bootlog("tweak: %s=%d", t.key, t.value);
+    }
+    else if (row == LIVE_TV)
+      Background(
+          []
+          {
+            auto& addons = CServiceBroker::GetAddonMgr();
+            if (addons.IsAddonDisabled(IPTV))
+              addons.EnableAddon(IPTV);
+            else
+              addons.DisableAddon(IPTV, ADDON::AddonDisabledReason::USER);
+          });
+    else if (row == UPDATES)
+      SetUpdates((Settings()->GetInt(CSettings::SETTING_ADDONS_AUTOUPDATES) + step + 3) % 3);
+    else if (row == FREE)
+    {
+      const int before = HeapUsed();
+      FreeImages();
+      m_freed = std::max(0, before - HeapUsed()) >> 20;
+    }
+    else if (row == STOP_ADDONS)
+    {
+      m_stopped = true;
+      Background([] { CScriptInvocationManager::GetInstance().StopRunningScripts(false); });
+    }
+    else if (row == RESET)
+    {
+      for (int i = 0; i < SAVED_COUNT; i++)
+      {
+        tweaks[i].value = tweaks[i].recommended;
+        Apply(i);
+      }
+      Save();
+      SetUpdates(1);
+    }
+    else
+    {
+      Builtin(row == FULLSCREEN ? "Action(FullScreen)" : "PlayerControl(Stop)");
+      Close();
+    }
+    Refresh();
+  }
+
+  RESOLUTION_INFO m_res;
+  std::vector<int> m_rows;
+  int m_last = 0;
+  int m_freed = -1;
+  bool m_stopped = false;
+};
+
+CTweaksDialog* Dialog()
+{
+  auto* gui = CServiceBroker::GetGUI();
+  return gui ? static_cast<CTweaksDialog*>(gui->GetWindowManager().GetWindow(VITA::WINDOW_TWEAKS)) : nullptr;
+}
+} // namespace
+
+CGUIWindow* VITA::CreateTweaksWindow()
+{
+  return new CTweaksDialog;
+}
+
+void VITA::LoadTweaks()
+{
+  if (FILE* f = fopen(INI, "r"))
+  {
+    char key[32];
+    int value;
+    while (fscanf(f, " %31[^=]=%d", key, &value) == 2)
+      for (auto& t : tweaks)
+        if (t.key == std::string(key) && value >= 0 && value < static_cast<int>(t.options.size()))
+          t.value = value;
+    fclose(f);
+  }
+  else
+  {
+    Save();
+    firstRun = true;
+  }
+  for (int i = 0; i < SAVED_COUNT; i++)
+    Apply(i);
+  vita_bootlog("tweaks: cpu %d, quality %d, decode %d, images %d, light interface %d", tweaks[CPU].value,
+               tweaks[QUALITY].value, tweaks[DECODE].value, tweaks[IMAGES].value, tweaks[LIGHT_UI].value);
+}
+
+void VITA::ToggleTweaksMenu()
+{
+  auto* dialog = Dialog();
+  if (!dialog)
+    return;
+  if (dialog->IsDialogRunning())
+    dialog->Close();
+  else // per messaggio, cosi' si apre fuori dalla lettura dei pulsanti
+    CServiceBroker::GetAppMessenger()->PostMsg(TMSG_GUI_DIALOG_OPEN, WINDOW_TWEAKS, 1, nullptr);
+}
+
+void VITA::TweaksTick()
+{
+  static uint64_t last = 0;
+  static int frames = 0;
+  const uint64_t now = sceKernelGetProcessTimeWide();
+  frames++;
+  if (now - last < 1000000)
+    return;
+  fps = static_cast<int>(frames * 1000000ull / (now - last));
+  frames = 0;
+  last = now;
+
+  auto* gui = CServiceBroker::GetGUI();
+  if (!gui || !gui->GetWindowManager().GetActiveWindow() || !gui->GetWindowManager().Initialized())
+    return;
+
+  // sopra i tre quarti dello heap si liberano da sole le immagini non visibili (al massimo ogni 10 s)
+  static uint64_t lastFree = 0;
+  const bool low = HeapUsed() > _newlib_heap_size_user / 4 * 3 && now - lastFree > 10000000;
+  if (low)
+  {
+    lastFree = now;
+    FreeImages();
+    vita_bootlog("low memory: unused images freed, heap now %d MB", HeapUsed() >> 20);
+  }
+  if (auto* dialog = Dialog(); dialog && dialog->IsDialogRunning())
+    dialog->Refresh();
+  if (firstRun) // aggiornare gli add-on da soli all'avvio puo' riempire la memoria: solo avviso
+  {
+    firstRun = false;
+    CServiceBroker::GetSettingsComponent()->GetSettings()->SetInt(CSettings::SETTING_ADDONS_AUTOUPDATES, 1);
+  }
+  if (applyInterface.exchange(false))
+  {
+    const char* command = tweaks[LIGHT_UI].value ? "Skin.SetBool(" : "Skin.Reset(";
+    for (const char* s : {"no_slide_animations", "no_fanart"}) // Estuary; le altre skin li ignorano
+      Builtin(std::string(command) + s + ")");
+  }
+}

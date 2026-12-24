@@ -1,0 +1,157 @@
+# Kodi for PS Vita (unofficial)
+
+A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
+
+By **SPDW Factory Lab**. Current version: **build 9** (experimental).
+
+![SPDW Tweaks menu](docs/tweaks-menu.png)
+
+*The SPDW Tweaks menu, opened with SELECT. This picture was rendered with desktop Kodi from the same window file; the readings at the top are sample values.*
+
+> [!IMPORTANT]
+> This project is not affiliated with, endorsed by or supported by Team Kodi or the XBMC Foundation. "Kodi" and its logo are trademarks of the XBMC Foundation. Please do not report problems with this port to the Kodi team.
+
+## What works
+
+| Area | Included |
+| --- | --- |
+| Interface | Estuary (default), Confluence and Quartz; other skins can be installed from repositories |
+| Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat` and Pillow; repositories and zip installs |
+| Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
+| Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
+| Network | HTTP and HTTPS with Kodi's certificate bundle, JSON-RPC on port 9090 |
+| Vita extras | SPDW Tweaks menu, automatic memory cleanup, on-screen error report with logs |
+
+### Status
+
+| Checked on | Result |
+| --- | --- |
+| Real PS Vita (builds 6 and 7) | Interface, add-ons and channel lists work. Build 7 ran out of memory on large artwork; builds 8 and 9 address that |
+| Vita3K emulator, without graphics (build 9) | Start-up, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | Smooth playback, audio and build 9 itself on a real console |
+
+### Not available
+
+Hardware H.264 decoding, `ctypes`, PyCryptodome, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
+
+## Requirements
+
+- A PS Vita that can run homebrew. Development targets a PS Vita 1000 on firmware 3.65.
+- VitaShell, or another way to install a `.vpk`.
+- `libshacccg.suprx` in `ur0:data/`. It is Sony's shader compiler, needed by vitaGL, and is not provided here.
+
+## Installation
+
+There is no prebuilt package in this repository: [build the VPK](#building) first.
+
+1. Copy the `.vpk` to the Vita and install it with VitaShell.
+2. Start **Kodi SPDW** from the LiveArea.
+
+Installing a newer build over an old one keeps your settings and add-ons. Everything the app writes is in `ux0:data/kodi-spdw/`.
+
+## Controls
+
+| Button | Action |
+| --- | --- |
+| D-pad / left stick | Move |
+| Cross | Select |
+| Circle | Back |
+| Triangle | Context menu |
+| Square | Stop |
+| Start | Play / pause |
+| L / R | Page up / page down |
+| **Select** | Open or close the SPDW Tweaks menu |
+| **Select (hold)** | Switch between the menus and full-screen video |
+| Touch screen | Mouse pointer |
+
+## SPDW Tweaks
+
+A native window that works with every skin and over a playing video. It shows CPU clock, frame rate, memory in use and battery, and saves each change right away in `tweaks.ini`.
+
+| Setting | Values (default in bold) |
+| --- | --- |
+| Console speed | **444 MHz**, 333 MHz, 222 MHz |
+| Maximum stream quality | 240p, 360p, **480p**, 544p |
+| Video decoding | Best quality, **Fast**, Fastest |
+| Artwork size | Small, **Normal** |
+| Light interface | Off, **On** |
+| Live TV | Off, **On** |
+| Add-on updates | Automatic, **Notify only**, Never |
+
+It can also free memory, stop running add-ons and go back to the recommended settings.
+
+Skins and keymaps can open it with the built-in command `VitaTweaks`.
+
+### If playback stutters
+
+1. Set *Maximum stream quality* to 360p and *Video decoding* to Fastest, then start the video again.
+2. Turn off *Live TV* if you do not use it.
+3. Keep other plugins out of Kodi: in taiHEN's `config.txt`, add a line `*!SPDWKODI1` **above** the `*ALL` section. Plugins under `*KERNEL` are not affected. Back up the file first.
+4. For 500 MHz, use [PSVshell](https://github.com/Electry/PSVshell) with a profile for Kodi only. It uses more battery and produces more heat.
+
+## Live TV playlist
+
+Set your M3U address in Kodi, in the settings of *IPTV Simple Client*. To build it into your own package instead, copy `spdw/iptv-1.xml` to `spdw/iptv-local.xml`, then set the address and `kodi_addon_instance_enabled` to `true`. Git ignores that file, and it is only applied the first time the app starts.
+
+## Building
+
+You need Linux, a VitaSDK from 2026-12-20 or later, `git`, `cmake`, `make`, `patch`, `curl`, `python3` with Pillow, NumPy and fontTools, and `python3.11` to precompile the Python modules.
+
+```sh
+export VITASDK=/usr/local/vitasdk PATH=$VITASDK/bin:$PATH
+
+./deps.sh                      # libraries, FFmpeg and the Kodi source, into work/
+./skins.sh                     # Confluence and Quartz
+git -C work/src/xbmc apply "$PWD/patches/kodi-21.3-vita.patch"
+
+A="K=$PWD/work/src/xbmc P=$PWD/work/prefix G=$PWD/gen"
+python3 ubuild.py $A           # Kodi itself
+make -k -f build.mk $A objs    # Vita platform code
+./link.sh "$PWD/work/prefix"
+
+# Kodi's texture tool, for the PC (needs the LZO2, GIF, PNG and JPEG development packages)
+cmake -S work/src/xbmc/tools/depends/native/TexturePacker/src -B work/build/tp \
+  -DKODI_SOURCE_DIR="$PWD/work/src/xbmc" -DARCH_DEFINES="-DTARGET_POSIX;-DTARGET_LINUX"
+cmake --build work/build/tp
+
+IPTV_SRC=$PWD/work/src/iptvsimple \
+PILLOW_SRC=$PWD/work/src/pillow \
+./package.sh "$PWD/work/src/xbmc" "$PWD/work/prefix" "$PWD/work/build/tp/TexturePacker"
+```
+
+The result is `Kodi_SPDW.vpk`.
+
+`./addons.sh` is optional: it downloads SlyGuy's Pluto TV and Samsung TV Plus add-ons into `extra/`, and `package.sh` then includes them. Those add-ons do not declare a licence, so **do not redistribute a VPK that contains them**.
+
+### Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `overlay/` | Vita platform code: window, input, audio, file system, Tweaks menu |
+| `patches/` | Changes to Kodi 21.3, FFmpeg 6.0.1 and IPTV Simple Client |
+| `compat/`, `python/` | Missing system headers and Python start-up files |
+| `gen/` | Python bindings and other files generated from the Kodi source |
+| `spdw/` | Default settings, colours, Tweaks window and packaging helpers |
+| `vendor/` | Small third-party libraries |
+| `tools/` | OpenGL stand-in for emulator tests without a GPU |
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains the design choices and the Vita-specific traps found so far. Comments in the code are mostly in Italian.
+
+## Reporting a problem
+
+Open an issue with your console model and firmware, what you were doing, and these files from `ux0:data/kodi-spdw/`:
+
+- `boot.log` (and `boot.old.log`, from the previous start)
+- `temp/kodi.log`
+
+Remove passwords, account tokens and private playlist links from the logs before you post them.
+
+## Content
+
+This app does not come with media. You are responsible for the add-ons and sources you install, and for having the right to watch what you stream.
+
+## Licence and credits
+
+The port is released under **GPL-2.0-or-later**, like Kodi; see [LICENSE](LICENSE) and [Kodi's licence notes](docs/KODI-LICENSE.md). Libraries in `vendor/` keep their own licences. The menu icons in `spdw/tweaks/` are resized from the Estuary skin by phil65 (Team Kodi), licensed under CC BY-SA 4.0.
+
+Built on the work of [Team Kodi](https://github.com/xbmc/xbmc), [VitaSDK](https://vitasdk.org), [vitaGL](https://github.com/Rinnegatamante/vitaGL) by Rinnegatamante, [cpython-vita](https://github.com/SonicMastr/cpython-vita) by SonicMastr, [FFmpeg](https://ffmpeg.org), [IPTV Simple Client](https://github.com/kodi-pvr/pvr.iptvsimple) and [Vita3K](https://vita3k.org).

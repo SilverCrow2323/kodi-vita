@@ -1,0 +1,501 @@
+diff --git a/xbmc/URL.cpp b/xbmc/URL.cpp
+index 99b661e..a791032 100644
+--- a/xbmc/URL.cpp
++++ b/xbmc/URL.cpp
+@@ -643,6 +643,10 @@ bool CURL::IsFileOnly(const std::string &url)
+ bool CURL::IsFullPath(const std::string &url)
+ {
+   if (url.size() && url[0] == '/') return true;     //   /foo/bar.ext
++#if defined(TARGET_VITA)
++  if (const auto colon = url.find(':'); colon != std::string::npos && colon <= 5 && url.find('/') > colon)
++    return true; //   ux0:data/foo.ext
++#endif
+   if (url.find("://") != std::string::npos) return true;                 //   foo://bar.ext
+   if (url.size() > 1 && url[1] == ':') return true; //   c:\\foo\\bar\\bar.ext
+   if (StringUtils::StartsWith(url, "\\\\")) return true;    //   \\UNC\path\to\file
+diff --git a/xbmc/Util.cpp b/xbmc/Util.cpp
+index b348084..ee45d82 100644
+--- a/xbmc/Util.cpp
++++ b/xbmc/Util.cpp
+@@ -578,6 +578,10 @@ void CUtil::GetQualifiedFilename(const std::string &strBasePath, std::string &st
+   // If the filename starts "x:", "\\" or "/" it's already fully qualified so return
+   if (strFilename.size() > 1)
+ #ifdef TARGET_POSIX
++#if defined(TARGET_VITA)
++    if (CURL::IsFullPath(strFilename))
++      return;
++#endif
+     if ( (strFilename[1] == ':') || (strFilename[0] == '/') )
+ #else
+     if ( strFilename[1] == ':' || (strFilename[0] == '\\' && strFilename[1] == '\\'))
+diff --git a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
+index 95ecac1..9017903 100644
+--- a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
++++ b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
+@@ -772,7 +772,9 @@ bool CAddonInfoBuilder::GetTextList(const TiXmlElement* element, const std::stri
+ const char* CAddonInfoBuilder::GetPlatformLibraryName(const TiXmlElement* element)
+ {
+   const char* libraryName;
+-#if defined(TARGET_ANDROID)
++#if defined(TARGET_VITA)
++  libraryName = element->Attribute("library_vita");
++#elif defined(TARGET_ANDROID)
+   libraryName = element->Attribute("library_android");
+ #elif defined(TARGET_LINUX) || defined(TARGET_FREEBSD)
+ #if defined(TARGET_FREEBSD)
+@@ -804,7 +806,9 @@ bool CAddonInfoBuilder::PlatformSupportsAddon(const AddonInfoPtr& addon)
+ 
+   std::vector<std::string> supportedPlatforms = {
+     "all",
+-#if defined(TARGET_ANDROID)
++#if defined(TARGET_VITA)
++    "vita",
++#elif defined(TARGET_ANDROID)
+     "android",
+ #if defined(__ARM_ARCH_7A__)
+     "android-armv7",
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
+index d66378f..02be069 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "DVDVideoCodecFFmpeg.h"
+ 
++#if defined(TARGET_VITA)
++extern "C" int vita_skip_loop_filter;
++#endif
++
+ #include "DVDCodecs/DVDCodecs.h"
+ #include "DVDCodecs/DVDFactoryCodec.h"
+ #include "DVDStreamInfo.h"
+@@ -414,6 +418,10 @@ bool CDVDVideoCodecFFmpeg::Open(CDVDStreamInfo &hints, CDVDCodecOptions &options
+   // advanced setting override for skip loop filter (see avcodec.h for valid options)
+   //! @todo allow per video setting?
+   int iSkipLoopFilter = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_iSkipLoopFilter;
++#if defined(TARGET_VITA)
++  if (iSkipLoopFilter == 0)
++    iSkipLoopFilter = vita_skip_loop_filter;
++#endif
+   if (iSkipLoopFilter != 0)
+   {
+     m_pCodecContext->skip_loop_filter = static_cast<AVDiscard>(iSkipLoopFilter);
+@@ -1381,13 +1389,21 @@ void CDVDVideoCodecFFmpeg::SetCodecControl(int flags)
+     {
+       m_pCodecContext->skip_frame = AVDISCARD_NONREF;
+       m_pCodecContext->skip_idct = AVDISCARD_NONREF;
++#if defined(TARGET_VITA)
++      m_pCodecContext->skip_loop_filter = static_cast<AVDiscard>(std::max<int>(AVDISCARD_NONREF, vita_skip_loop_filter));
++#else
+       m_pCodecContext->skip_loop_filter = AVDISCARD_NONREF;
++#endif
+     }
+     else
+     {
+       m_pCodecContext->skip_frame = AVDISCARD_DEFAULT;
+       m_pCodecContext->skip_idct = AVDISCARD_DEFAULT;
++#if defined(TARGET_VITA)
++      m_pCodecContext->skip_loop_filter = static_cast<AVDiscard>(vita_skip_loop_filter);
++#else
+       m_pCodecContext->skip_loop_filter = AVDISCARD_DEFAULT;
++#endif
+     }
+   }
+ 
+diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
+index 1aebc3d..20924bd 100644
+--- a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
++++ b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "DVDDemuxFFmpeg.h"
+ 
++#if defined(TARGET_VITA)
++extern "C" int vita_max_pixels;
++#endif
++
+ #include "DVDDemuxUtils.h"
+ #include "DVDInputStreams/DVDInputStream.h"
+ #ifdef HAVE_LIBBLURAY
+@@ -2222,6 +2226,31 @@ unsigned int CDVDDemuxFFmpeg::HLSSelectProgram()
+       }
+     }
+ 
++#if defined(TARGET_VITA)
++    // Schermo 960x544 e video decodificato dalla CPU: la risoluzione piu' alta che ci sta,
++    // oppure la piu' piccola disponibile
++    if (strRes && prog != UINT_MAX && selectedRes)
++    {
++      const int maxRes = vita_max_pixels;
++      const bool fits = strRes <= maxRes && strBitrate <= bandwidth;
++      const bool selFits = selectedRes <= maxRes && selectedBitrate <= bandwidth;
++      const bool better = strRes > selectedRes || (strRes == selectedRes && strBitrate < selectedBitrate);
++      if (fits != selFits ? fits : (fits ? better : strRes < selectedRes))
++      {
++        selectedRes = strRes;
++        selectedBitrate = strBitrate;
++        prog = i;
++      }
++      continue;
++    }
++    if (prog == UINT_MAX)
++    {
++      selectedRes = strRes;
++      selectedBitrate = strBitrate;
++      prog = i;
++      continue;
++    }
++#endif
+     if ((strRes && strRes < selectedRes) && selectedBitrate < bandwidth)
+       continue;
+ 
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp b/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
+index d7795f7..35ec146 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
++++ b/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
+@@ -62,7 +62,7 @@ CVideoPlayerAudio::CVideoPlayerAudio(CDVDClock* pClock, CDVDMessageQueue& parent
+   m_maxspeedadjust = 0.0;
+ 
+   // 18 MB allows max bitrate of 18 Mbit/s (TrueHD max peak) during 8 seconds
+-  m_messageQueue.SetMaxDataSize(18 * 1024 * 1024);
++  m_messageQueue.SetMaxDataSize(2 * 1024 * 1024);
+   m_messageQueue.SetMaxTimeSize(8.0);
+   m_disconAdjustTimeMs = processInfo.GetMaxPassthroughOffSyncDuration();
+ }
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+index c42f8f3..7157c50 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
++++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+@@ -68,7 +68,7 @@ CVideoPlayerVideo::CVideoPlayerVideo(CDVDClock* pClock
+   m_fForcedAspectRatio = 0;
+ 
+   // 128 MB allows max bitrate of 128 Mbit/s (e.g. UHD Blu-Ray) during 8 seconds
+-  m_messageQueue.SetMaxDataSize(128 * 1024 * 1024);
++  m_messageQueue.SetMaxDataSize(16 * 1024 * 1024);
+   m_messageQueue.SetMaxTimeSize(8.0);
+ 
+   m_iDroppedFrames = 0;
+diff --git a/xbmc/filesystem/FileCache.cpp b/xbmc/filesystem/FileCache.cpp
+index 94f7bd9..8afda60 100644
+--- a/xbmc/filesystem/FileCache.cpp
++++ b/xbmc/filesystem/FileCache.cpp
+@@ -116,7 +116,11 @@ bool CFileCache::Open(const CURL& url)
+     return false;
+ 
+   const unsigned int cacheMemSize =
++#if defined(TARGET_VITA)
++      std::min(settings->GetInt(CSettings::SETTING_FILECACHE_MEMORYSIZE), 8) * 1024 * 1024;
++#else
+       settings->GetInt(CSettings::SETTING_FILECACHE_MEMORYSIZE) * 1024 * 1024;
++#endif
+ 
+   m_source.IoControl(IOCTRL_SET_CACHE, this);
+ 
+diff --git a/xbmc/filesystem/SpecialProtocol.cpp b/xbmc/filesystem/SpecialProtocol.cpp
+index 189ddfa..c2b49b5 100644
+--- a/xbmc/filesystem/SpecialProtocol.cpp
++++ b/xbmc/filesystem/SpecialProtocol.cpp
+@@ -209,7 +209,10 @@ std::string CSpecialProtocol::TranslatePathConvertCase(const std::string& path)
+ {
+   std::string translatedPath = TranslatePath(path);
+ 
+-#ifdef TARGET_POSIX
++#if defined(TARGET_VITA)
++  // i percorsi iniziano con un dispositivo (ux0:, app0:) e il filesystem ignora le maiuscole
++  return translatedPath;
++#elif defined(TARGET_POSIX)
+   if (translatedPath.find("://") != std::string::npos)
+     return translatedPath;
+ 
+diff --git a/xbmc/guilib/FFmpegImage.cpp b/xbmc/guilib/FFmpegImage.cpp
+index 33e00a1..c67e1f2 100644
+--- a/xbmc/guilib/FFmpegImage.cpp
++++ b/xbmc/guilib/FFmpegImage.cpp
+@@ -262,6 +262,34 @@ bool CFFmpegImage::Initialize(unsigned char* buffer, size_t bufSize)
+     return false;
+   }
+ 
++#if defined(TARGET_VITA)
++  m_codec_ctx->max_pixels = 16 * 1000 * 1000; // oltre, la sola decodifica esaurirebbe la memoria
++  m_codec_ctx->thread_count = 1;
++  if (is_jpeg)
++  {
++    // misure dall'intestazione JPEG: quelli grandi si decodificano direttamente a 1/2, 1/4 o 1/8
++    for (size_t i = 2; i + 9 < bufSize && buffer[i] == 0xFF;)
++    {
++      const unsigned int marker = buffer[i + 1];
++      if (marker == 0xFF)
++      {
++        i++;
++        continue;
++      }
++      if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC)
++      {
++        const int h = buffer[i + 5] << 8 | buffer[i + 6];
++        const int w = buffer[i + 7] << 8 | buffer[i + 8];
++        int low = 0;
++        while (low < codec->max_lowres && (std::max(w, h) >> (low + 1)) >= 1024)
++          low++;
++        m_codec_ctx->lowres = low;
++        break;
++      }
++      i += 2 + (buffer[i + 2] << 8 | buffer[i + 3]);
++    }
++  }
++#endif
+   if (avcodec_open2(m_codec_ctx, codec, NULL) < 0)
+   {
+     avformat_close_input(&m_fctx);
+diff --git a/xbmc/guilib/GUIWindowManager.cpp b/xbmc/guilib/GUIWindowManager.cpp
+index a43e23f..3419282 100644
+--- a/xbmc/guilib/GUIWindowManager.cpp
++++ b/xbmc/guilib/GUIWindowManager.cpp
+@@ -63,6 +63,9 @@
+ #include "windows/GUIWindowScreensaver.h"
+ #include "windows/GUIWindowScreensaverDim.h"
+ #include "windows/GUIWindowSplash.h"
++#if defined(TARGET_VITA)
++#include "platform/vita/Tweaks.h"
++#endif
+ #include "windows/GUIWindowStartup.h"
+ #include "windows/GUIWindowSystemInfo.h"
+ 
+@@ -289,6 +292,9 @@ void CGUIWindowManager::CreateWindows()
+   Add(new CGUIDialogPVRGuideControls);
+ 
+   Add(new CGUIDialogSelect);
++#if defined(TARGET_VITA)
++  Add(VITA::CreateTweaksWindow());
++#endif
+   Add(new CGUIDialogColorPicker);
+   Add(new CGUIDialogMusicInfo);
+   Add(new CGUIDialogOK);
+@@ -357,6 +363,9 @@ bool CGUIWindowManager::DestroyWindows()
+     DestroyWindow(WINDOW_DIALOG_MUSIC_OSD);
+     DestroyWindow(WINDOW_DIALOG_VIS_PRESET_LIST);
+     DestroyWindow(WINDOW_DIALOG_SELECT);
++#if defined(TARGET_VITA)
++    DestroyWindow(VITA::WINDOW_TWEAKS);
++#endif
+     DestroyWindow(WINDOW_DIALOG_OK);
+     DestroyWindow(WINDOW_DIALOG_KEYBOARD);
+     DestroyWindow(WINDOW_DIALOG_KEYBOARD_TOUCH);
+diff --git a/xbmc/guilib/Texture.cpp b/xbmc/guilib/Texture.cpp
+index cfc506d..2e36b79 100644
+--- a/xbmc/guilib/Texture.cpp
++++ b/xbmc/guilib/Texture.cpp
+@@ -20,6 +20,8 @@
+ #include "utils/URIUtils.h"
+ #include "utils/log.h"
+ #if defined(TARGET_DARWIN_EMBEDDED)
++#include <algorithm>
++#include <mutex>
+ #include <ImageIO/ImageIO.h>
+ #include "filesystem/File.h"
+ #endif
+@@ -27,6 +29,9 @@
+ #include "platform/android/filesystem/AndroidAppFile.h"
+ #endif
+ #include "rendering/RenderSystem.h"
++#if defined(TARGET_VITA)
++extern "C" int vita_image_side;
++#endif
+ #include "utils/MemUtils.h"
+ 
+ #include <algorithm>
+@@ -332,11 +337,30 @@ bool CTexture::LoadIImage(IImage* pImage,
+                           unsigned int width,
+                           unsigned int height)
+ {
++#if defined(TARGET_VITA)
++  // una sola immagine grande alla volta: aprirne diverse insieme esauriva la memoria
++  static std::mutex bigImages;
++  std::unique_lock<std::mutex> onlyOne(bigImages, std::defer_lock);
++  if (bufSize > 64 * 1024)
++    onlyOne.lock();
++#endif
+   if(pImage != NULL && pImage->LoadImageFromMemory(buffer, bufSize, width, height))
+   {
+     if (pImage->Width() > 0 && pImage->Height() > 0)
+     {
+-      Allocate(pImage->Width(), pImage->Height(), XB_FMT_A8R8G8B8);
++      unsigned int allocWidth = pImage->Width();
++      unsigned int allocHeight = pImage->Height();
++#if defined(TARGET_VITA)
++      // schermo 960x544: oltre 1024 pixel per lato si riduce gia' durante la conversione
++      const unsigned int maxSide = vita_image_side;
++      const unsigned int longest = std::max(allocWidth, allocHeight);
++      if (longest > maxSide)
++      {
++        allocWidth = std::max(1u, allocWidth * maxSide / longest);
++        allocHeight = std::max(1u, allocHeight * maxSide / longest);
++      }
++#endif
++      Allocate(allocWidth, allocHeight, XB_FMT_A8R8G8B8);
+       if (m_pixels != nullptr && pImage->Decode(m_pixels, GetTextureWidth(), GetRows(), GetPitch(), XB_FMT_A8R8G8B8))
+       {
+         if (pImage->Orientation())
+@@ -380,6 +404,8 @@ bool CTexture::LoadPaletted(unsigned int width,
+     return false;
+ 
+   Allocate(width, height, format);
++  if (m_pixels == nullptr)
++    return false;
+ 
+   for (unsigned int y = 0; y < m_imageHeight; y++)
+   {
+diff --git a/xbmc/input/WindowTranslator.cpp b/xbmc/input/WindowTranslator.cpp
+index c8c4837..366f631 100644
+--- a/xbmc/input/WindowTranslator.cpp
++++ b/xbmc/input/WindowTranslator.cpp
+@@ -116,6 +116,9 @@ const CWindowTranslator::WindowMapByName CWindowTranslator::WindowMappingByName
+     {"infoprovidersettings", WINDOW_DIALOG_INFOPROVIDER_SETTINGS},
+     {"teletext", WINDOW_DIALOG_OSD_TELETEXT},
+     {"selectdialog", WINDOW_DIALOG_SELECT},
++#if defined(TARGET_VITA)
++    {"vitatweaks", 12020},
++#endif
+     {"musicinformation", WINDOW_DIALOG_MUSIC_INFO},
+     {"okdialog", WINDOW_DIALOG_OK},
+     {"movieinformation", WINDOW_DIALOG_VIDEO_INFO},
+diff --git a/xbmc/interfaces/builtins/ApplicationBuiltins.cpp b/xbmc/interfaces/builtins/ApplicationBuiltins.cpp
+index dfec66d..4a907ed 100644
+--- a/xbmc/interfaces/builtins/ApplicationBuiltins.cpp
++++ b/xbmc/interfaces/builtins/ApplicationBuiltins.cpp
+@@ -28,6 +28,15 @@
+ 
+ #include <stdlib.h>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/Tweaks.h"
++static int VitaTweaks(const std::vector<std::string>& params)
++{
++  VITA::ToggleTweaksMenu();
++  return 0;
++}
++#endif
++
+ /*! \brief Extract an archive.
+  *  \param params The parameters
+  *  \details params[0] = The archive URL.
+@@ -211,6 +220,9 @@ static int WakeOnLAN(const std::vector<std::string>& params)
+ CBuiltins::CommandMap CApplicationBuiltins::GetOperations() const
+ {
+   return {
++#if defined(TARGET_VITA)
++           {"vitatweaks", {"Open the SPDW Tweaks menu", 0, VitaTweaks}},
++#endif
+            {"extract", {"Extracts the specified archive", 1, Extract}},
+            {"mute", {"Mute the player", 0, Mute}},
+            {"notifyall", {"Notify all connected clients", 2, NotifyAll}},
+diff --git a/xbmc/interfaces/python/XBPython.cpp b/xbmc/interfaces/python/XBPython.cpp
+index 5fdd176..4c019d9 100644
+--- a/xbmc/interfaces/python/XBPython.cpp
++++ b/xbmc/interfaces/python/XBPython.cpp
+@@ -39,6 +39,19 @@
+ 
+ #include <algorithm>
+ 
++#if defined(TARGET_VITA)
++// moduli assenti dal pacchetto Python di VitaSDK, compilati insieme a Kodi
++extern "C" PyObject* PyInit__sqlite3();
++extern "C" PyObject* PyInit__bz2();
++extern "C" PyObject* PyInit__lzma();
++extern "C" PyObject* PyInit_pyexpat();
++extern "C" PyObject* PyInit_audioop();
++extern "C" PyObject* PyInit__imaging();
++extern "C" PyObject* PyInit__imagingft();
++extern "C" PyObject* PyInit__imagingmath();
++extern "C" PyObject* PyInit__imagingmorph();
++#endif
++
+ // Only required for Py3 < 3.7
+ PyThreadState* savestate;
+ 
+@@ -543,6 +556,19 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
+     CHTTPPythonWsgiInvoker::GlobalInitializeModules();
+ #endif
+ 
++#if defined(TARGET_VITA)
++    PyImport_AppendInittab("_sqlite3", PyInit__sqlite3);
++    PyImport_AppendInittab("_bz2", PyInit__bz2);
++    PyImport_AppendInittab("_lzma", PyInit__lzma);
++    PyImport_AppendInittab("pyexpat", PyInit_pyexpat);
++    PyImport_AppendInittab("audioop", PyInit_audioop);
++    PyImport_AppendInittab("PIL._imaging", PyInit__imaging);
++    PyImport_AppendInittab("PIL._imagingft", PyInit__imagingft);
++    PyImport_AppendInittab("PIL._imagingmath", PyInit__imagingmath);
++    PyImport_AppendInittab("PIL._imagingmorph", PyInit__imagingmorph);
++    Py_OptimizeFlag = 2; // python311.zip contiene moduli compilati con -OO
++    PySys_AddXOption(L"frozen_modules=off"); // usa vitapath.py corretto dello zip
++#endif
+     Py_Initialize();
+ 
+ #if PY_VERSION_HEX < 0x03070000
+diff --git a/xbmc/platform/xbmc.cpp b/xbmc/platform/xbmc.cpp
+index a6de8fb..58e2d1d 100644
+--- a/xbmc/platform/xbmc.cpp
++++ b/xbmc/platform/xbmc.cpp
+@@ -8,6 +8,12 @@
+ 
+ #include "application/Application.h"
+ #include "platform/MessagePrinter.h"
++#if defined(TARGET_VITA)
++#include "platform/vita/BootLog.h"
++#define VITA_STAGE(text) (vita_kernel_objects("so far"), vita_bootlog(text))
++#else
++#define VITA_STAGE(text)
++#endif
+ 
+ #ifdef TARGET_WINDOWS_DESKTOP
+ #include "platform/win32/IMMNotificationClient.h"
+@@ -23,6 +29,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+ {
+   int status = -1;
+ 
++  VITA_STAGE("Kodi: Create (folders, settings, databases, addons)");
+   if (!g_application.Create())
+   {
+     CMessagePrinter::DisplayError("ERROR: Unable to create application. Exiting");
+@@ -33,6 +40,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+   CXBMCApp::Get().Initialize();
+ #endif
+ 
++  VITA_STAGE("Kodi: CreateGUI (graphics and skin)");
+   if (renderGUI && !g_application.CreateGUI())
+   {
+     CMessagePrinter::DisplayError("ERROR: Unable to create GUI. Exiting");
+@@ -40,6 +48,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+       g_application.Cleanup();
+     return status;
+   }
++  VITA_STAGE("Kodi: Initialize (services and start window)");
+   if (!g_application.Initialize())
+   {
+     CMessagePrinter::DisplayError("ERROR: Unable to Initialize. Exiting");
+@@ -58,6 +67,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+   }
+ #endif
+ 
++  VITA_STAGE("Kodi: main loop");
+   status = g_application.Run();
+ 
+ #ifdef TARGET_WINDOWS_DESKTOP
+diff --git a/xbmc/utils/log.cpp b/xbmc/utils/log.cpp
+index 24bd507..194e0c7 100644
+--- a/xbmc/utils/log.cpp
++++ b/xbmc/utils/log.cpp
+@@ -50,7 +50,13 @@ CLog::CLog()
+   spdlog::set_pattern(LogPattern);
+ 
+   // flush on debug logs
++#if defined(TARGET_VITA)
++  // scrivere ogni riga sulla memory card costa circa 8 ms: subito solo avvisi ed errori, il resto ogni 3 s
++  spdlog::flush_on(spdlog::level::warn);
++  spdlog::flush_every(std::chrono::seconds(3));
++#else
+   spdlog::flush_on(spdlog::level::debug);
++#endif
+ 
+   // set the log level
+   SetLogLevel(m_logLevel);

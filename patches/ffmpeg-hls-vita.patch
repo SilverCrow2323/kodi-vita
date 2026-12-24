@@ -1,0 +1,129 @@
+diff --git a/libavformat/hls.c b/libavformat/hls.c
+index ce791e0..428efe2 100644
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -190,6 +190,7 @@ struct rendition {
+ 
+ struct variant {
+     int bandwidth;
++    int pixels; /* Vita: larghezza x altezza, 0 se non dichiarate */
+ 
+     /* every variant contains at least the main Media Playlist in index 0 */
+     int n_playlists;
+@@ -288,6 +289,80 @@ static void free_playlist_list(HLSContext *c)
+     c->n_playlists = 0;
+ }
+ 
++/* PS Vita: il demuxer apre e legge ogni variante della playlist principale. Con poca memoria di rete e
++ * la decodifica via CPU conviene tenerne una sola: la piu' grande entro 854x480, o la piu' piccola. */
++extern int vita_max_pixels, vita_max_bandwidth; /* menu Tweaks di Kodi */
++#define VITA_MAX_PIXELS vita_max_pixels
++#define VITA_MAX_BANDWIDTH vita_max_bandwidth
++static int variant_better(const struct variant *a, const struct variant *b, int any_res)
++{
++    int fa, fb;
++    if (any_res && !a->pixels != !b->pixels) /* senza risoluzione: spesso solo audio */
++        return !!a->pixels;
++    fa = any_res ? a->pixels <= VITA_MAX_PIXELS : a->bandwidth <= VITA_MAX_BANDWIDTH;
++    fb = any_res ? b->pixels <= VITA_MAX_PIXELS : b->bandwidth <= VITA_MAX_BANDWIDTH;
++    if (fa != fb)
++        return fa;
++    if (a->pixels != b->pixels)
++        return fa ? a->pixels > b->pixels : a->pixels < b->pixels;
++    if ((a->bandwidth <= VITA_MAX_BANDWIDTH) != (b->bandwidth <= VITA_MAX_BANDWIDTH))
++        return a->bandwidth <= VITA_MAX_BANDWIDTH;
++    return a->bandwidth <= VITA_MAX_BANDWIDTH ? a->bandwidth > b->bandwidth : a->bandwidth < b->bandwidth;
++}
++
++static void keep_one_variant(HLSContext *c)
++{
++    int i, j, n = 0, best = 0, any_res = 0;
++    struct variant *keep;
++    if (c->n_variants < 2)
++        return;
++    for (i = 0; i < c->n_variants; i++)
++        any_res |= c->variants[i]->pixels;
++    for (i = 1; i < c->n_variants; i++)
++        if (variant_better(c->variants[i], c->variants[best], any_res))
++            best = i;
++    keep = c->variants[best];
++    av_log(c->ctx, AV_LOG_INFO, "Vita: variant %d of %d (%d pixels, %d bit/s)\n", best + 1, c->n_variants,
++           keep->pixels, keep->bandwidth);
++    for (i = 0; i < c->n_playlists; i++) {
++        struct playlist *pls = c->playlists[i];
++        int drop = 0;
++        for (j = 0; j < c->n_variants && !drop; j++)
++            drop = j != best && c->variants[j]->playlists[0] == pls;
++        /* tracce alternative che appartengono solo alle varianti scartate */
++        if (pls->n_renditions) {
++            drop = 1;
++            for (j = 0; j < pls->n_renditions; j++) {
++                const struct rendition *r = pls->renditions[j];
++                if ((r->type == AVMEDIA_TYPE_AUDIO && !strcmp(r->group_id, keep->audio_group)) ||
++                    (r->type == AVMEDIA_TYPE_VIDEO && !strcmp(r->group_id, keep->video_group)))
++                    drop = 0;
++            }
++        }
++        if (!drop) {
++            c->playlists[n++] = pls;
++            continue;
++        }
++        for (j = 0; j < c->n_renditions; j++)
++            if (c->renditions[j]->playlist == pls)
++                c->renditions[j]->playlist = NULL;
++        /* appena letta la playlist principale non e' ancora aperto nulla */
++        free_segment_list(pls);
++        free_init_section_list(pls);
++        av_freep(&pls->renditions);
++        av_packet_free(&pls->pkt);
++        av_free(pls);
++    }
++    c->n_playlists = n;
++    for (i = 0; i < c->n_variants; i++)
++        if (i != best) {
++            av_freep(&c->variants[i]->playlists);
++            av_free(c->variants[i]);
++        }
++    c->variants[0] = keep;
++    c->n_variants = 1;
++}
++
+ static void free_variant_list(HLSContext *c)
+ {
+     int i;
+@@ -337,6 +412,7 @@ static struct playlist *new_playlist(HLSContext *c, const char *url,
+ 
+ struct variant_info {
+     char bandwidth[20];
++    char resolution[24];
+     /* variant group ids: */
+     char audio[MAX_FIELD_LEN];
+     char video[MAX_FIELD_LEN];
+@@ -358,6 +434,9 @@ static struct variant *new_variant(HLSContext *c, struct variant_info *info,
+         return NULL;
+ 
+     if (info) {
++        int w = 0, h = 0;
++        if (sscanf(info->resolution, "%dx%d", &w, &h) == 2 && w > 0 && h > 0 && w < 10000 && h < 10000)
++            var->pixels = w * h;
+         var->bandwidth = atoi(info->bandwidth);
+         strcpy(var->audio_group, info->audio);
+         strcpy(var->video_group, info->video);
+@@ -375,6 +454,9 @@ static void handle_variant_args(struct variant_info *info, const char *key,
+     if (!strncmp(key, "BANDWIDTH=", key_len)) {
+         *dest     =        info->bandwidth;
+         *dest_len = sizeof(info->bandwidth);
++    } else if (!strncmp(key, "RESOLUTION=", key_len)) {
++        *dest     =        info->resolution;
++        *dest_len = sizeof(info->resolution);
+     } else if (!strncmp(key, "AUDIO=", key_len)) {
+         *dest     =        info->audio;
+         *dest_len = sizeof(info->audio);
+@@ -1957,6 +2039,7 @@ static int hls_read_header(AVFormatContext *s)
+         av_log(s, AV_LOG_WARNING, "Empty playlist\n");
+         return AVERROR_EOF;
+     }
++    keep_one_variant(c);
+     /* If the playlist only contained playlists (Master Playlist),
+      * parse each individual playlist. */
+     if (c->n_playlists > 1 || c->playlists[0]->n_segments == 0) {

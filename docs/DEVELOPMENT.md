@@ -1,0 +1,67 @@
+# Development notes
+
+Official `21.3-Omega` source + `patches/` + `overlay/` + `compat/`.
+
+## Tested in Vita3K
+
+These checks used a build with a stand-in OpenGL (`link-null.sh`, `tools/nullgl.c`), some of them on earlier builds.
+
+- Full start-up, databases, Python services, and Estuary, Confluence and Quartz.
+- H.264 + AAC from file and HTTP; live HLS with AES over HTTPS; unencrypted DASH.
+- IPTV Simple with 904 channels, a gzip guide and multi-resolution streams.
+- Python `sqlite3`, `ssl`, threads, accented file names, `xbmcgui`, Pillow.
+- SlyGuy Pluto TV and Samsung TV Plus with local mock data.
+- A skin installed from a test repository.
+- The Tweaks menu: every entry, saving, use over a video and in all three skins.
+
+The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audible sound.
+
+## Memory
+
+- The heap is 224 MB. Status goes to `boot.log` every 30 s.
+- Artwork over 1024 px is reduced while decoding, one large picture at a time. If memory runs out, the picture is skipped.
+- Above three quarters of the heap, artwork that is not on screen is freed automatically (`Tweaks.cpp`).
+- Video and audio queues are limited to 16 MB and 2 MB, the file cache to 8 MB.
+
+## Threads and kernel objects
+
+- pthread-embedded creates one kernel semaphore per mutex, and Kodi had more than 8,600. `LightSema.c` creates them only when a thread has to wait.
+- pthread-embedded ignores `CLOCK_MONOTONIC` in conditions, which made Python spin; see `__wrap_pthread_condattr_setclock`.
+- `KernelObjects.c` counts kernel objects and logs each refusal.
+- `StackTrace.c` logs the stack on unhandled exceptions. Do not wrap `__throw_system_error`: it breaks exceptions.
+- Link libpthread with `--whole-archive`, or `std::thread` is reported as disabled.
+
+## Network and streams
+
+- `sceNetInit` gets up to 4 MB, shared by all connections.
+- `ffmpeg-hls-vita.patch` opens a single HLS variant within the limit set in the Tweaks menu. Opening them all stalled the network.
+- Reading the CA bundle takes about 2 s per connection, so `CaCacheVita.c` keeps it in memory.
+- Kodi's own HTTPS needs `<catrustfile>` in `advancedsettings.xml`.
+- `python/sitecustomize.py` disables reverse DNS, which can block local servers at start-up.
+- FFmpeg needs networking and OpenSSL for HLS. OpenSSL 1.1.1 excludes `--enable-gpl`, so libpostproc is built separately.
+
+## Python
+
+- `app0:` is read-only, so bundled modules must be precompiled (`spdw/bytecode.py`, with Python 3.11 on the PC). This cut the first opening of Pluto TV in the emulator from 20.7 s to 8.6 s.
+- Python exits if stdin, stdout or stderr are invalid.
+- `pyexpat` must use CPython's internal expat, to match `_elementtree`.
+
+## Interface
+
+- The Tweaks window is `overlay/xbmc/platform/vita/Tweaks.cpp`, window 12020, `vitatweaks`. Its XML comes from `spdw/tweaks.py`.
+- Keep that window `KEEP_IN_MEMORY`. With `LOAD_EVERY_TIME` it was deleted while one of its controls was still handling the button press.
+- SELECT together with another button is ignored, so it does not clash with PSVshell.
+- `art.py` creates the start-up and LiveArea pictures from the Kodi source. It strips the hinting from NotoSans, which recent FreeType versions render badly.
+
+## Build traps
+
+- Enums are short on Vita: FFmpeg needs `-fno-short-enums` and headers processed by `enum32.py`.
+- SQLite with `SQLITE_OS_OTHER` disables mutexes: it needs `SQLITE_MUTEX_PTHREADS` and the change in `vendor/`.
+- Paths start with `ux0:` or `app0:`, not `/`.
+- libc's iconv has no encodings; `VitaIconv.c` replaces it.
+- `CLOCK_MONOTONIC_RAW` is declared but unsupported: video would stay at zero.
+- `-Wl,--no-warnings` also hides missing symbols. Do not use it.
+- libturbojpeg contains a zlib without gzip, so `-lz` must come first in the link.
+- `vita-elf-create` needs about 4 KB free between code and data; `link.sh` adds the gap.
+- IPTV Simple is linked into `eboot.bin`, with `dlopen`/`dlsym` handled in `VitaCompat.c`. The `.so` in the package is a placeholder.
+- After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.

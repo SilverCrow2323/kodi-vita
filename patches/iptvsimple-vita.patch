@@ -1,0 +1,211 @@
+diff --git a/src/iptvsimple/Epg.cpp b/src/iptvsimple/Epg.cpp
+index 995a175..9835b10 100644
+--- a/src/iptvsimple/Epg.cpp
++++ b/src/iptvsimple/Epg.cpp
+@@ -108,7 +108,7 @@ bool Epg::LoadEPG(time_t epgWindowStart, time_t epgWindowEnd)
+       return false;
+ 
+     xml_document xmlDoc;
+-    xml_parse_result result = xmlDoc.load_string(buffer);
++    xml_parse_result result = xmlDoc.load_buffer_inplace(buffer, std::strlen(buffer)); // Vita: senza seconda copia
+ 
+     if (!result)
+     {
+diff --git a/src/iptvsimple/utilities/FileUtils.cpp b/src/iptvsimple/utilities/FileUtils.cpp
+index 05e2a34..9f3fb13 100644
+--- a/src/iptvsimple/utilities/FileUtils.cpp
++++ b/src/iptvsimple/utilities/FileUtils.cpp
+@@ -12,6 +12,8 @@
+ #include <lzma.h>
+ #include <zlib.h>
+ 
++#include <vector>
++
+ using namespace iptvsimple;
+ using namespace iptvsimple::utilities;
+ 
+@@ -51,9 +53,21 @@ int FileUtils::GetFileContents(const std::string& url, std::string& content)
+   kodi::vfs::CFile file;
+   if (file.OpenFile(url))
+   {
+-    char buffer[1024];
+-    while (int bytesRead = file.Read(buffer, 1024))
+-      content.append(buffer, bytesRead);
++    // Vita: blocchi piu' grandi, errori di lettura gestiti e un tetto alla memoria
++    static constexpr size_t MAX_SIZE = 24 * 1024 * 1024;
++    std::vector<char> buffer(32 * 1024);
++    ssize_t bytesRead;
++    while ((bytesRead = file.Read(buffer.data(), buffer.size())) > 0)
++    {
++      if (content.size() + bytesRead > MAX_SIZE)
++      {
++        Logger::Log(LEVEL_ERROR, "%s - file too large for PS Vita, ignored", __FUNCTION__);
++        content.clear();
++        content.shrink_to_fit();
++        break;
++      }
++      content.append(buffer.data(), bytesRead);
++    }
+   }
+ 
+   return content.length();
+@@ -75,61 +89,39 @@ bool FileUtils::GzipInflate(const std::string& compressedBytes, std::string& unc
+ 
+   uncompressedBytes.clear();
+ 
+-  unsigned uncompLength = compressedBytes.size();
+-  const unsigned half_length = compressedBytes.size() / 2;
+-
+-  char* uncomp = static_cast<char*>(calloc(sizeof(char), uncompLength));
+-
+-  z_stream strm;
+-  strm.next_in = (Bytef*)compressedBytes.c_str();
++  // Vita: decompressione diretta nella stringa, con un tetto alla memoria
++  static constexpr size_t MAX_SIZE = 24 * 1024 * 1024;
++  z_stream strm{};
++  strm.next_in = (Bytef*)compressedBytes.data();
+   strm.avail_in = compressedBytes.size();
+-  strm.total_out = 0;
+-  strm.zalloc = Z_NULL;
+-  strm.zfree = Z_NULL;
+-
+-  int status = inflateInit2(&strm, 16 + MAX_WBITS);
+-  if (status != Z_OK)
++  const int init = inflateInit2(&strm, 16 + MAX_WBITS);
++  if (init != Z_OK)
+   {
+-    free(uncomp);
++    Logger::Log(LEVEL_ERROR, "%s - zlib %s: init %d", __FUNCTION__, zlibVersion(), init);
+     return false;
+   }
+ 
+-  bool done = false;
+-  while (!done)
++  std::vector<Bytef> out(64 * 1024);
++  int err = Z_OK;
++  while (err == Z_OK && uncompressedBytes.size() <= MAX_SIZE)
+   {
+-    // If our output buffer is too small
+-    if (strm.total_out >= uncompLength)
+-    {
+-      // Increase size of output buffer
+-      uncomp = static_cast<char*>(realloc(uncomp, uncompLength + half_length));
+-      if (!uncomp)
+-        return false;
+-      uncompLength += half_length;
+-    }
+-
+-    strm.next_out = reinterpret_cast<Bytef*>(uncomp + strm.total_out);
+-    strm.avail_out = uncompLength - strm.total_out;
+-
+-    // Inflate another chunk.
+-    int err = inflate(&strm, Z_SYNC_FLUSH);
+-    if (err == Z_STREAM_END)
+-      done = true;
+-    else if (err != Z_OK)
+-      break;
++    strm.next_out = out.data();
++    strm.avail_out = out.size();
++    err = inflate(&strm, Z_NO_FLUSH);
++    if (err == Z_OK || err == Z_STREAM_END)
++      uncompressedBytes.append(reinterpret_cast<char*>(out.data()), out.size() - strm.avail_out);
+   }
+-
+-  status = inflateEnd(&strm);
+-  if (status != Z_OK)
++  inflateEnd(&strm);
++  if (uncompressedBytes.size() > MAX_SIZE)
+   {
+-    free(uncomp);
++    Logger::Log(LEVEL_ERROR, "%s - TV guide too large for PS Vita, ignored", __FUNCTION__);
++    uncompressedBytes.clear();
++    uncompressedBytes.shrink_to_fit();
+     return false;
+   }
+-
+-  for (size_t i = 0; i < strm.total_out; ++i)
+-    uncompressedBytes += uncomp[i];
+-
+-  free(uncomp);
+-  return true;
++  if (err != Z_STREAM_END)
++    Logger::Log(LEVEL_ERROR, "%s - error %d (%s), read %u of %u bytes", __FUNCTION__, err, strm.msg ? strm.msg : "", (unsigned)strm.total_in, (unsigned)compressedBytes.size());
++  return err == Z_STREAM_END;
+ }
+ 
+ bool FileUtils::XzDecompress(const std::string& compressedBytes, std::string& uncompressedBytes)
+@@ -163,8 +155,14 @@ bool FileUtils::XzDecompress(const std::string& compressedBytes, std::string& un
+     out_len = LZMA_OUT_BUF_MAX - strm.avail_out;
+     uncompressedBytes.append((char*) out_buf, out_len);
+     out_buf[0] = 0;
+-  } while (strm.avail_out == 0);
++  } while (strm.avail_out == 0 && uncompressedBytes.size() <= 24 * 1024 * 1024);
+   lzma_end (&strm);
++  if (uncompressedBytes.size() > 24 * 1024 * 1024)
++  {
++    uncompressedBytes.clear();
++    uncompressedBytes.shrink_to_fit();
++    return false;
++  }
+ 
+   return true;
+ }
+diff --git a/src/iptvsimple/utilities/StreamUtils.cpp b/src/iptvsimple/utilities/StreamUtils.cpp
+index 68263fe..1dc3558 100644
+--- a/src/iptvsimple/utilities/StreamUtils.cpp
++++ b/src/iptvsimple/utilities/StreamUtils.cpp
+@@ -38,6 +38,13 @@ bool SplitUrlProtocolOpts(const std::string& streamURL,
+   }
+   return false;
+ }
++
++// Vita: questi componenti esterni non esistono, si usa il lettore interno
++bool IsExternalInputstream(const std::string& name)
++{
++  return name == "inputstream.adaptive" || name == "inputstream.ffmpegdirect" ||
++         name == "inputstream.rtmp" || name == "inputstream.hls";
++}
+ } // unnamed namespace
+ 
+ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamProperty>& properties, const iptvsimple::data::Channel& channel, const std::string& streamURL, bool isChannelURL, std::map<std::string, std::string>& catchupProperties, std::shared_ptr<InstanceSettings>& settings)
+@@ -79,7 +86,7 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
+       if (!channel.HasMimeType() && StreamUtils::HasMimeType(streamType))
+         properties.emplace_back(PVR_STREAM_PROPERTY_MIMETYPE, StreamUtils::GetMimeType(streamType));
+ 
+-      if (streamType == StreamType::HLS || streamType == StreamType::TS || streamType == StreamType::OTHER_TYPE)
++      if (streamType == StreamType::HLS || streamType == StreamType::TS || streamType == StreamType::DASH || streamType == StreamType::OTHER_TYPE)
+       {
+         if (channel.IsCatchupSupported() && channel.CatchupSupportsTimeshifting() &&
+             CheckInputstreamInstalledAndEnabled(CATCHUP_INPUTSTREAM_NAME))
+@@ -99,7 +106,7 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
+           properties.emplace_back("inputstream.ffmpegdirect.stream_mode", "timeshift");
+           properties.emplace_back("inputstream.ffmpegdirect.is_realtime_stream", "true");
+         }
+-        else if (streamType == StreamType::HLS || streamType == StreamType::TS)
++        else if (streamType == StreamType::HLS || streamType == StreamType::TS || streamType == StreamType::DASH)
+         {
+           properties.emplace_back(PVR_STREAM_PROPERTY_INPUTSTREAM, PVR_STREAM_PROPERTY_VALUE_INPUTSTREAMFFMPEG);
+         }
+@@ -145,6 +152,7 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
+   if (!channel.GetProperties().empty())
+   {
+     for (auto& prop : channel.GetProperties())
++      if (!IsExternalInputstream(prop.second)) // Vita
+       properties.emplace_back(prop.first, prop.second);
+   }
+ 
+@@ -461,12 +469,13 @@ std::string StreamUtils::AddHeader(const std::string& headerTarget, const std::s
+ bool StreamUtils::UseKodiInputstreams(const StreamType& streamType, std::shared_ptr<iptvsimple::InstanceSettings>& settings)
+ {
+   return streamType == StreamType::OTHER_TYPE || streamType == StreamType::TS || streamType == StreamType::PLUGIN ||
++        streamType == StreamType::DASH || // Vita: inputstream.adaptive non esiste, ci pensa FFmpeg
+         (streamType == StreamType::HLS && !settings->UseInputstreamAdaptiveforHls());
+ }
+ 
+ bool StreamUtils::ChannelSpecifiesInputstream(const iptvsimple::data::Channel& channel)
+ {
+-  return !channel.GetInputStreamName().empty();
++  return !channel.GetInputStreamName().empty() && !IsExternalInputstream(channel.GetInputStreamName());
+ }
+ 
+ bool StreamUtils::SupportsFFmpegReconnect(const StreamType& streamType, const std::string& inputstreamName)

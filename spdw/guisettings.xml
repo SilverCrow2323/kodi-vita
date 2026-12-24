@@ -1,0 +1,6 @@
+<settings version="2">
+    <setting id="lookandfeel.skincolors">SPDW</setting>
+    <setting id="epg.futuredaystodisplay">1</setting>
+    <setting id="epg.pastdaystodisplay">0</setting>
+    <setting id="general.addonupdates">1</setting>
+</settings>
