@@ -662,7 +662,7 @@ index 67f3d14..b4131bb 100644
  
      if (m_invoker->GetState() != InvokerStateScriptDone)
 diff --git a/xbmc/interfaces/python/XBPython.cpp b/xbmc/interfaces/python/XBPython.cpp
-index 5fdd176..4c019d9 100644
+index 5fdd176..c4b4936 100644
 --- a/xbmc/interfaces/python/XBPython.cpp
 +++ b/xbmc/interfaces/python/XBPython.cpp
 @@ -39,6 +39,19 @@
@@ -685,7 +685,7 @@ index 5fdd176..4c019d9 100644
  // Only required for Py3 < 3.7
  PyThreadState* savestate;
  
-@@ -543,6 +556,19 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
+@@ -543,6 +556,22 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
      CHTTPPythonWsgiInvoker::GlobalInitializeModules();
  #endif
  
@@ -701,6 +701,9 @@ index 5fdd176..4c019d9 100644
 +    PyImport_AppendInittab("PIL._imagingmorph", PyInit__imagingmorph);
 +    Py_OptimizeFlag = 2; // python311.zip contiene moduli compilati con -OO
 +    PySys_AddXOption(L"frozen_modules=off"); // usa vitapath.py corretto dello zip
++    // Same folder as PYTHONHOME, but set this way Python does not look for files beside its "executable".
++    // It has none here, and the console answers ENODEV, not ENOENT, which Python takes as fatal.
++    Py_SetPythonHome(L"app0:system/python");
 +#endif
      Py_Initialize();
  

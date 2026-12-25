@@ -88,4 +88,8 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - libturbojpeg contains a zlib without gzip, so `-lz` must come first in the link.
 - `vita-elf-create` needs about 4 KB free between code and data; `link.sh` adds the gap.
 - IPTV Simple is linked into `eboot.bin`, with `dlopen`/`dlsym` handled in `VitaCompat.c`. The `.so` in the package is a placeholder.
+- InputStream Adaptive is linked in the same way (`isa.sh`), as one object with only its entry points visible. IPTV Simple avoids name clashes with `-Dkodi=kodi_iptv`; ISA has too many other names, and the linker merges equal ones silently.
+- Widevine needs 25 MB of addresses in one piece. `main.cpp` keeps them, only when the module is on the card, before vitaGL takes the free memory.
+- Use a VitaSDK without extra packages installed: a newer `fmt` in it hides the one Kodi needs.
+- Python gets its home with `Py_SetPythonHome`: with `PYTHONHOME` alone it looks for files beside its executable, for which the console (not Vita3K) answers `ENODEV`, and it exits.
 - After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.

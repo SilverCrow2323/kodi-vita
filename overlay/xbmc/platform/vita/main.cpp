@@ -35,6 +35,7 @@ unsigned int _pthread_stack_default_user = 768 * 1024;
 int _newlib_heap_size_user = 224 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 unsigned int sceLibcHeapSize = 8 * 1024 * 1024;
+int cdm_reserve(const char* path); // widevine/adapter/cdm_reserve.h
 }
 
 namespace
@@ -120,6 +121,9 @@ int main(int argc, char* argv[])
   sceKernelChangeThreadPriority(0, 144); // l'interfaccia passa davanti agli add-on
   std::set_terminate(OnTerminate);
   vita_error_screen_reserve();
+  // Widevine, se l'utente ce l'ha, vuole 25 MB di indirizzi in fila: vanno tenuti prima che vitaGL prenda tutto
+  if (const int kb = cdm_reserve("ux0:data/kodi-spdw/cdm/libwidevinecdm.so"))
+    vita_bootlog("Widevine: %d KB kept for it", kb);
   LogMemory();
 
   for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple"})

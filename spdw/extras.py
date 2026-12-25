@@ -1,4 +1,4 @@
-"""Aggiunge al pacchetto il client IPTV interno e le skin: extras.py <pvr.iptvsimple> <pkg> <TexturePacker>"""
+"""Aggiunge al pacchetto il client IPTV interno e le skin: extras.py <pvr.iptvsimple> <pkg> <TexturePacker> <inputstream.adaptive>"""
 import pathlib
 import re
 import shutil
@@ -30,6 +30,24 @@ x = x.replace('library_@PLATFORM@="@LIBRARY_FILENAME@"', 'library_vita="pvr.iptv
 (D / "addon.xml").write_text(x)
 (D / "pvr.iptvsimple.so").write_text("The code is inside eboot.bin.\n")
 manifest("pvr.iptvsimple")
+
+# InputStream Adaptive (isa.sh)
+A = pathlib.Path(sys.argv[4]) / "inputstream.adaptive"
+D = S / "addons/inputstream.adaptive"
+shutil.copytree(A, D, ignore=lambda d, n: lang(n) + [x for x in n if x.endswith(".in") or x == "changelog.txt"])
+x = (A / "addon.xml.in").read_text()
+x = re.sub(r"<requires>.*?</requires>", "", x, flags=re.S)
+x = x.replace('library_@PLATFORM@="@LIBRARY_FILENAME@"', 'library_vita="inputstream.adaptive.so"').replace("@PLATFORM@", "vita")
+(D / "addon.xml").write_text(x)
+(D / "inputstream.adaptive.so").write_text("The code is inside eboot.bin.\n")
+x = (A / "resources/settings.xml.in").read_text().replace("@DECRYPTERPATH@", "special://home/cdm")
+# the video is decoded in software: not more than 480p unless the user says so
+for i in ("adaptivestream.res.max", "adaptivestream.res.secure.max"):
+    x, n = re.subn(rf'(id="{re.escape(i)}".*?<default>)auto<', r"\g<1>480p<", x, count=1, flags=re.S)
+    assert n == 1, i
+assert "@" not in x, "settings.xml.in has a name not filled in"
+(D / "resources/settings.xml").write_text(x)
+manifest("inputstream.adaptive")
 
 skins = pathlib.Path("skins")
 for a in sorted(skins.iterdir()) if skins.exists() else []:

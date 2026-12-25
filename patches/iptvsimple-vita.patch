@@ -162,8 +162,8 @@ index 68263fe..1dc3558 100644
 +// Vita: questi componenti esterni non esistono, si usa il lettore interno
 +bool IsExternalInputstream(const std::string& name)
 +{
-+  return name == "inputstream.adaptive" || name == "inputstream.ffmpegdirect" ||
-+         name == "inputstream.rtmp" || name == "inputstream.hls";
++  return name == "inputstream.ffmpegdirect" || name == "inputstream.rtmp" ||
++         name == "inputstream.hls";
 +}
  } // unnamed namespace
  
@@ -198,7 +198,7 @@ index 68263fe..1dc3558 100644
  bool StreamUtils::UseKodiInputstreams(const StreamType& streamType, std::shared_ptr<iptvsimple::InstanceSettings>& settings)
  {
    return streamType == StreamType::OTHER_TYPE || streamType == StreamType::TS || streamType == StreamType::PLUGIN ||
-+        streamType == StreamType::DASH || // Vita: inputstream.adaptive non esiste, ci pensa FFmpeg
++        streamType == StreamType::DASH || // Vita: ci pensa FFmpeg, se la lista non chiede altro
          (streamType == StreamType::HLS && !settings->UseInputstreamAdaptiveforHls());
  }
  

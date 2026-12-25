@@ -18,6 +18,7 @@ By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 | Interface | Estuary (default), Confluence and Quartz; other skins can be installed from repositories |
 | Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat` and Pillow; repositories and zip installs |
 | Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
+| Adaptive streams | InputStream Adaptive built in: DASH, HLS and Smooth Streaming, Widevine and ClearKey |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
 | Network | HTTP and HTTPS with Kodi's certificate bundle, JSON-RPC on port 9090 |
 | Vita extras | SPDW Tweaks menu, start-up updates, log and process viewers, automatic memory cleanup |
@@ -32,7 +33,7 @@ By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 
 ### Not available
 
-Hardware H.264 decoding, `ctypes`, PyCryptodome, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
+Hardware H.264 decoding, `ctypes`, PyCryptodome, DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
 
 ## Requirements
 
@@ -97,6 +98,22 @@ Before Kodi opens, a progress screen checks the repositories, updates add-ons an
 3. Keep other plugins out of Kodi: in taiHEN's `config.txt`, add a line `*!SPDWKODI1` **above** the `*ALL` section. Plugins under `*KERNEL` are not affected. Back up the file first.
 4. For 500 MHz, use [PSVshell](https://github.com/Electry/PSVshell) with a profile for Kodi only. It uses more battery and produces more heat.
 
+## Widevine
+
+**Experimental.** Tested on one console: Google's module downloads and loads, a protected song played in full, and a protected 508x254 video started and could be skipped through. Long playback of protected video has not been checked. Its colours may be slightly off, as the picture comes from the module without saying which colour standard it uses.
+
+You need:
+
+- [kubridge](https://github.com/bythos14/kubridge): `kubridge.skprx` under `*KERNEL` in `ux0:tai/config.txt`, then restart the console.
+- Google's Widevine module, which is not included. The first time a video needs it, Kodi asks whether to download it from Google. This is a 1.2 GB Chrome OS image, deleted afterwards, and can take 40 minutes or more. You can also copy a 32-bit ARM `libwidevinecdm.so` to `ux0:data/kodi-spdw/cdm/`.
+- To restart Kodi once the module is there, if the video does not start: about 25 MB is kept for it as Kodi starts.
+
+Streams are limited to 480p by default, as video is decoded in software. This is in the settings of *InputStream Adaptive*. Services that ask for a certified device will refuse the Vita. Add-ons that depend on *InputStream Helper* may not start, as it does not know the Vita.
+
+IPTV channels use InputStream Adaptive when the playlist asks for it with `#KODIPROP:inputstream=inputstream.adaptive`.
+
+How it works, and its tests: [widevine/README.md](widevine/README.md).
+
 ## Live TV playlist
 
 Set your M3U address in Kodi, in the settings of *IPTV Simple Client*. To build it into your own package instead, copy `spdw/iptv-1.xml` to `spdw/iptv-local.xml`, then set the address and `kodi_addon_instance_enabled` to `true`. Git ignores that file, and it is only applied the first time the app starts.
@@ -139,6 +156,7 @@ For a package you want to share, run `package.sh` with `PUBLIC=1`: it leaves out
 | --- | --- |
 | `overlay/` | Vita platform code: window, input, audio, file system, Tweaks menu |
 | `patches/` | Changes to Kodi 21.3, FFmpeg 6.0.1 and IPTV Simple Client |
+| `widevine/` | The Widevine runtime, and the patch for InputStream Adaptive |
 | `compat/`, `python/` | Missing system headers and Python start-up files |
 | `gen/` | Python bindings and other files generated from the Kodi source |
 | `spdw/` | Default settings, colours, Tweaks window and packaging helpers |
