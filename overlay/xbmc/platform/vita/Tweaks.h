@@ -7,7 +7,7 @@
 /* Menu "SPDW Tweaks" (tasto SELECT): prestazioni, video, memoria. Salvate in ux0:data/kodi-spdw/tweaks.ini */
 class CGUIWindow;
 
-#define SPDW_BUILD "10"
+#define SPDW_BUILD "11"
 
 namespace VITA
 {

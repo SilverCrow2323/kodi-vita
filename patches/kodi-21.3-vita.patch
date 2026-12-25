@@ -242,6 +242,164 @@ index c42f8f3..7157c50 100644
    m_messageQueue.SetMaxTimeSize(8.0);
  
    m_iDroppedFrames = 0;
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
+index c83e2f0..87edcce 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
+@@ -122,6 +122,9 @@ bool CLinuxRendererGLES::Configure(const VideoPicture &picture, float fps, unsig
+   SetViewMode(m_videoSettings.m_ViewMode);
+   ManageRenderArea();
+ 
++  #if defined(TARGET_VITA)
++  m_vita.SetFormat(m_format);
++#endif
+   m_bConfigured = true;
+   m_scalingMethodGui = (ESCALINGMETHOD)-1;
+ 
+@@ -491,6 +494,9 @@ void CLinuxRendererGLES::RenderUpdate(int index, int index2, bool clear, unsigne
+     }
+   }
+ 
++#if defined(TARGET_VITA)
++  m_vitaAlpha = alpha / 255.0f;
++#endif
+   Render(flags, index);
+ 
+   VerifyGLState();
+@@ -714,6 +720,9 @@ void CLinuxRendererGLES::UnInit()
+     DeleteTexture(i);
+   }
+ 
++#if defined(TARGET_VITA)
++  m_vita.Release();
++#endif
+   // cleanup framebuffer object if it was in use
+   m_fbo.fbo.Cleanup();
+   m_bValidated = false;
+@@ -767,6 +776,14 @@ bool CLinuxRendererGLES::UploadTexture(int index)
+   m_buffers[index].videoBuffer->GetPlanes(dst.plane);
+   m_buffers[index].videoBuffer->GetStrides(dst.stride);
+ 
++#if defined(TARGET_VITA)
++  if (m_vita.IsCompatible())
++  {
++    ret = m_vita.Upload(index, VitaImage(index));
++    CalculateTextureSourceRects(index, 3);
++  }
++  else
++#endif
+   if (m_format == AV_PIX_FMT_NV12)
+   {
+     ret = UploadNV12Texture(index);
+@@ -807,6 +824,12 @@ void CLinuxRendererGLES::Render(unsigned int flags, int index)
+     return;
+   }
+ 
++#if defined(TARGET_VITA)
++  RenderVita(index);
++  AfterRenderHook(index);
++  return;
++#endif
++
+   if (RenderHook(index))
+   {
+     ;
+@@ -838,6 +861,40 @@ void CLinuxRendererGLES::Render(unsigned int flags, int index)
+   AfterRenderHook(index);
+ }
+ 
++#if defined(TARGET_VITA)
++CVideoDrawVita::Image CLinuxRendererGLES::VitaImage(int index)
++{
++  const CPictureBuffer& buf = m_buffers[index];
++  CVideoDrawVita::Image image{};
++  for (int i = 0; i < 3; i++)
++  {
++    image.plane[i] = buf.image.plane[i];
++    image.stride[i] = buf.image.stride[i];
++  }
++  image.width = m_sourceWidth;
++  image.height = m_sourceHeight;
++  image.format = m_format;
++  image.space = buf.m_srcColSpace;
++  image.fullRange = buf.m_srcFullRange;
++  return image;
++}
++
++void CLinuxRendererGLES::RenderVita(int index)
++{
++  CheckVideoParameters(index);
++  m_reloadShaders = 0;
++  glDisable(GL_DEPTH_TEST);
++  const CYuvPlane(&planes)[YuvImage::MAX_PLANES] = m_buffers[index].fields[FIELD_FULL];
++  const GLuint ids[3] = {planes[0].id, planes[1].id, planes[2].id};
++  const bool reload =
++      m_vita.Draw(m_renderSystem, index, ids, VitaImage(index), planes[0].rect, m_rotatedDestCoords, m_vitaAlpha,
++                  m_videoSettings.m_Brightness * 0.01f - 0.5f, m_videoSettings.m_Contrast * 0.02f, !m_fullRange);
++  if (reload)
++    for (auto& buf : m_buffers)
++      buf.loaded = false;
++}
++#endif
++
+ void CLinuxRendererGLES::RenderSinglePass(int index, int field)
+ {
+   CPictureBuffer &buf = m_buffers[index];
+@@ -1277,7 +1334,11 @@ bool CLinuxRendererGLES::UploadYV12Texture(int source)
+             im->stride[1], im->bpp, im->plane[1]);
+ 
+   // load V plane
++#if defined(TARGET_VITA)
++  LoadPlane(buf.fields[FIELD_FULL][2], GL_LUMINANCE,
++#else
+   LoadPlane(buf.fields[FIELD_FULL][2], GL_ALPHA,
++#endif
+             im->width >> im->cshift_x, im->height >> im->cshift_y,
+             im->stride[2], im->bpp, im->plane[2]);
+ 
+@@ -1390,7 +1451,13 @@ bool CLinuxRendererGLES::CreateYV12Texture(int index)
+       glBindTexture(m_textureTarget, plane.id);
+ 
+       GLint format;
++#if defined(TARGET_VITA)
++      if (f != FIELD_FULL) // i mezzi quadri non si usano: memoria risparmiata
++        continue;
++      if (false)
++#else
+       if (p == 2) // V plane needs an alpha texture
++#endif
+       {
+         format = GL_ALPHA;
+       }
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h
+index 9a936a8..3023042 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h
+@@ -25,6 +25,10 @@ extern "C" {
+ #include <libavutil/mastering_display_metadata.h>
+ }
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/VideoDrawVita.h"
++#endif
++
+ class CRenderCapture;
+ class CRenderSystemGLES;
+ 
+@@ -214,6 +218,13 @@ protected:
+   float m_clearColour{0.0f};
+   CRect m_viewRect;
+ 
++#if defined(TARGET_VITA)
++  CVideoDrawVita m_vita;
++  float m_vitaAlpha{1.0f};
++  void RenderVita(int index);
++  CVideoDrawVita::Image VitaImage(int index);
++#endif
++
+ private:
+   void DrawBlackBars();
+ };
 diff --git a/xbmc/dbwrappers/Database.cpp b/xbmc/dbwrappers/Database.cpp
 index dc17d4d..9c7e239 100644
 --- a/xbmc/dbwrappers/Database.cpp

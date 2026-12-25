@@ -49,7 +49,7 @@ for p in S.rglob('__pycache__'):shutil.rmtree(p)
 E
 mkdir -p $S/addons/skin.estuary/media
 # avvio, LiveArea e finestra del menu SELECT
-python3 art.py "$K" ${PUBLIC:+public}; [ -z "${PUBLIC:-}" ] || { cp art/symbol.png $S/media/icon256x256.png; rm -f $S/media/vendor_logo.png; }; cp art/{splash.jpg,update.jpg,particle.png} $S/media/
+python3 art.py "$K" ${PUBLIC:+public}; [ -z "${PUBLIC:-}" ] || { cp art/symbol.png $S/media/icon256x256.png; rm -f $S/media/vendor_logo.png; }; cp art/{splash.jpg,update.jpg,particle.png} $S/media/; cp spdw/shaders/vita_yuv.* $S/system/shaders/GLES/2.0/
 python3 spdw/tweaks.py spdw/tweaks/Tweaks.xml; cp -r spdw/tweaks $S/media/
 # addon di terze parti scaricati da addons.sh, attivi dal primo avvio
 if [ -z "${PUBLIC:-}" ] && [ -d extra ]; then cp -r extra/. $S/addons/; for a in extra/*/; do a=$(basename "$a"); sed -i "s#</addons>#  <addon optional=\"true\">$a</addon>\n</addons>#" $S/system/addon-manifest.xml; done; fi
@@ -59,7 +59,7 @@ for t in "$K"/addons/skin.estuary/themes/*; do "$TP" -dupecheck -input "$t" -out
 mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/prepare.py $S/system/spdw/; [ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
 python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S "$TP"
 PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL"
-vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.10 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
+vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.11 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
 A=(); while IFS= read -r f; do A+=(-a "$S/$f=$f"); done < <(cd $S; find . -type f -printf '%P\n' | sort)
 for f in icon0 pic0; do A+=(-a "art/$f.png=sce_sys/$f.png"); done; for f in bg startup; do A+=(-a "art/$f.png=sce_sys/livearea/contents/$f.png"); done
 A+=(-a "art/template.xml=sce_sys/livearea/contents/template.xml")

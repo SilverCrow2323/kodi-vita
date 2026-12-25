@@ -42,6 +42,7 @@
 
 extern "C"
 {
+extern int vita_video_output, vita_video_used;
 extern int vita_max_pixels, vita_max_bandwidth, vita_skip_loop_filter, vita_image_side;
 extern int _newlib_heap_size_user;
 }
@@ -56,6 +57,7 @@ enum Id
   CPU,
   QUALITY,
   DECODE,
+  VIDEO,
   IMAGES,
   LIGHT_UI,
   UPDATES,
@@ -75,6 +77,7 @@ Tweak tweaks[SAVED_COUNT] = {
     {"cpu", "Console speed", {"Full (444 MHz)", "Balanced (333 MHz)", "Battery saver (222 MHz)"}, 0, 0},
     {"quality", "Maximum stream quality", {"240p", "360p", "480p", "544p"}, 2, 2},
     {"decode", "Video decoding", {"Best quality", "Fast", "Fastest"}, 1, 1},
+    {"video", "Video output", {"Automatic", "GPU", "Compatible"}, 0, 0},
     {"images", "Artwork size", {"Small", "Normal"}, 1, 1},
     {"lightui", "Light interface", {"Off", "On"}, 1, 1},
     {"updates", "Updates", {"At start, once a day", "At every start", "In background", "Never"}, 0, 0},
@@ -112,6 +115,9 @@ void Apply(int id)
       vita_skip_loop_filter = skip[v];
       break;
     }
+    case VIDEO:
+      vita_video_output = v;
+      break;
     case IMAGES:
       vita_image_side = v ? 1024 : 512;
       break;
@@ -231,6 +237,7 @@ public:
         "Full is the smoothest. Lower speeds save battery.",
         "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
         "Faster decoding skips some smoothing of the picture. Applies to the next video.",
+        "Compatible uses the CPU: choose it if you hear a video but cannot see it.",
         "Small artwork needs less memory with add-ons full of posters.",
         "Removes sliding animations and big backdrops in the Kodi skin.",
         "At start: add-ons update before Kodi opens, then nothing runs in background."};
@@ -313,6 +320,8 @@ private:
 
   std::string Value(int row) const
   {
+    if (row == VIDEO && tweaks[VIDEO].value == 0 && vita_video_used)
+      return vita_video_used == 1 ? "Automatic (GPU)" : "Automatic (Compatible)";
     if (row < SAVED_COUNT)
       return tweaks[row].options[tweaks[row].value];
     if (row == LIVE_TV)

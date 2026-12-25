@@ -2,7 +2,7 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 10** (experimental, first public test release).
+By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -26,9 +26,9 @@ By **SPDW Factory Lab**. Current version: **build 10** (experimental, first publ
 
 | Checked on | Result |
 | --- | --- |
-| Real PS Vita (builds 6 and 7) | Interface, add-ons and channel lists work. Build 7 ran out of memory on large artwork, which later builds address. Later builds were still slow; build 10 removes heavy background work found in the logs |
-| Vita3K emulator, without graphics (build 10) | Start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | Smooth playback, audio, speed and build 10 itself on a real console |
+| Real PS Vita 1000, firmware 3.65 (build 10) | Interface, add-ons, sound and playback controls work, but the video picture was invisible. Build 11 fixes the cause found in the code |
+| Vita3K emulator, without graphics (build 11) | Start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | The video picture, its colours and smooth playback of build 11 on a real console |
 
 ### Not available
 
@@ -71,12 +71,15 @@ A native window that works with every skin and over a playing video. It shows CP
 | Console speed | **444 MHz**, 333 MHz, 222 MHz |
 | Maximum stream quality | 240p, 360p, **480p**, 544p |
 | Video decoding | Best quality, **Fast**, Fastest |
+| Video output | **Automatic**, GPU, Compatible |
 | Artwork size | Small, **Normal** |
 | Light interface | Off, **On** |
 | Live TV | Off, **On** |
 | Updates | **At start, once a day**, At every start, In background, Never |
 
-It can also free memory, stop running add-ons, go back to the recommended settings, and open:
+If you hear a video but see no picture, set **Video output** to **Compatible**. It is slower, and it also works while a video is playing.
+
+The menu can also free memory, stop running add-ons, go back to the recommended settings, and open:
 
 - **View logs**: this session, the previous one, start-up, updates and errors.
 - **Running processes**: CPU use of each thread, measured only while the window is open.

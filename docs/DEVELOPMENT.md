@@ -61,6 +61,14 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - `pyexpat` must use CPython's internal expat, to match `_elementtree`.
 - `ceval.c` is rebuilt with computed gotos (`pymods.sh`), which the VitaSDK package lacks.
 
+## Video
+
+- vitaGL's `glIsTexture(0)` returns true. Kodi uses that call to decide whether to create the YUV textures, so it never created them and skipped every frame: sound and controls worked, the picture did not. `--wrap=glIsTexture` corrects it.
+- Drawing is in `overlay/xbmc/platform/vita/VideoDrawVita.cpp`. **GPU** uploads three 8-bit planes and converts them with `spdw/shaders/vita_yuv.*`. **Compatible** converts with swscale and draws with the interface shader.
+- **Automatic** starts with GPU, reads some pixels back and switches to Compatible if nothing was drawn.
+- vitaGL reports every GLSL shader as compiled, so a failed shader does not show up as an error. Check the `video:` lines in `boot.log`.
+- There is no deinterlacing or colour primaries conversion.
+
 ## Interface
 
 - The Tweaks window is `overlay/xbmc/platform/vita/Tweaks.cpp`, window 12020, `vitatweaks`. Its XML comes from `spdw/tweaks.py`.
