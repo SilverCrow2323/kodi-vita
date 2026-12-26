@@ -41,11 +41,54 @@ index 3343bf1..e0f62b8 100644
      return false;
    }
  
+diff --git a/xbmc/addons/AddonManager.cpp b/xbmc/addons/AddonManager.cpp
+index 2922b66..08cb816 100644
+--- a/xbmc/addons/AddonManager.cpp
++++ b/xbmc/addons/AddonManager.cpp
+@@ -40,6 +40,10 @@
+ #include <set>
+ #include <utility>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
+ 
+ namespace ADDON
+@@ -676,6 +680,9 @@ bool CAddonMgr::FindAddon(const std::string& addonId,
+   if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
+     FindAddons(installedAddons, "special://xbmc/addons");
+   FindAddons(installedAddons, "special://home/addons");
++#if defined(TARGET_VITA)
++  FindAddons(installedAddons, VITA::DEEP_ADDONS);
++#endif
+ 
+   const auto it = installedAddons.find(addonId);
+   if (it == installedAddons.cend() || it->second->Version() != addonVersion)
+@@ -708,6 +715,9 @@ bool CAddonMgr::FindAddons()
+   if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
+     FindAddons(installedAddons, "special://xbmc/addons");
+   FindAddons(installedAddons, "special://home/addons");
++#if defined(TARGET_VITA)
++  FindAddons(installedAddons, VITA::DEEP_ADDONS);
++#endif
+ 
+   std::set<std::string> installed;
+   for (const auto& addon : installedAddons)
 diff --git a/xbmc/addons/FilesystemInstaller.cpp b/xbmc/addons/FilesystemInstaller.cpp
-index 0f7b32d..124d3c1 100644
+index 0f7b32d..13dee56 100644
 --- a/xbmc/addons/FilesystemInstaller.cpp
 +++ b/xbmc/addons/FilesystemInstaller.cpp
-@@ -20,7 +20,13 @@ using namespace XFILE;
+@@ -16,19 +16,41 @@
+ #include "utils/URIUtils.h"
+ #include "utils/log.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
  
  CFilesystemInstaller::CFilesystemInstaller()
    : m_addonFolder(CSpecialProtocol::TranslatePath("special://home/addons/")),
@@ -59,7 +102,71 @@ index 0f7b32d..124d3c1 100644
  {
  }
  
-@@ -106,5 +112,8 @@ bool CFilesystemInstaller::UnpackArchive(std::string path, const std::string& de
+ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const std::string& addonId)
+ {
++#if defined(TARGET_VITA)
++  const bool deep = VITA::IsTooDeep(archive);
++  if (deep)
++  {
++    m_addonFolder = VITA::DEEP_ADDONS;
++    m_tempFolder = std::string(VITA::DEEP_ADDONS) + ".tmp-";
++  }
++  auto addonFolder = URIUtils::AddFileToFolder(m_addonFolder, addonId);
++  auto newAddonData = m_tempFolder + StringUtils::CreateUUID();
++  auto oldAddonData = m_tempFolder + StringUtils::CreateUUID();
++#else
+   auto addonFolder = URIUtils::AddFileToFolder(m_addonFolder, addonId);
+   auto newAddonData = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
+   auto oldAddonData = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
++#endif
+ 
+   if (!CDirectory::Create(newAddonData))
+     return false;
+@@ -36,6 +58,9 @@ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const
+   if (!UnpackArchive(archive, newAddonData))
+   {
+     CLog::Log(LOGERROR, "Failed to unpack archive '{}' to '{}'", archive, newAddonData);
++#if defined(TARGET_VITA)
++    CDirectory::RemoveRecursive(newAddonData);
++#endif
+     return false;
+   }
+ 
+@@ -64,12 +89,33 @@ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const
+       CLog::Log(LOGWARNING, "Failed to delete old addon files in '{}'", oldAddonData);
+     }
+   }
++#if defined(TARGET_VITA)
++  // another version of it may be in the other place
++  VITA::SetDeepAddon(addonId, false);
++  const std::string other =
++      deep ? CSpecialProtocol::TranslatePath("special://home/addons/" + addonId)
++           : VITA::DEEP_ADDONS + addonId;
++  VITA::SetDeepAddon(addonId, deep);
++  if (CDirectory::Exists(other) && !CDirectory::RemoveRecursive(other))
++    CLog::Log(LOGWARNING, "Failed to delete old addon files in '{}'", other);
++#endif
+   return true;
+ }
+ 
+ bool CFilesystemInstaller::UnInstallFromFilesystem(const std::string& addonFolder)
+ {
++#if defined(TARGET_VITA)
++  if (StringUtils::StartsWith(addonFolder, VITA::DEEP_ADDONS))
++  {
++    m_tempFolder = std::string(VITA::DEEP_ADDONS) + ".tmp-";
++    std::string id = addonFolder.substr(std::string(VITA::DEEP_ADDONS).size());
++    URIUtils::RemoveSlashAtEnd(id);
++    VITA::SetDeepAddon(id, false);
++  }
++  auto tempFolder = m_tempFolder + StringUtils::CreateUUID();
++#else
+   auto tempFolder = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
++#endif
+   if (!CFile::Rename(addonFolder, tempFolder))
+   {
+     CLog::Log(LOGERROR, "Failed to move old addon files from '{}' to '{}'", addonFolder,
+@@ -106,5 +152,8 @@ bool CFilesystemInstaller::UnpackArchive(std::string path, const std::string& de
      files[i]->Select(true);
  
    CFileOperationJob job(CFileOperationJob::ActionCopy, files, dest);
@@ -505,10 +612,37 @@ index 94f7bd9..8afda60 100644
    m_source.IoControl(IOCTRL_SET_CACHE, this);
  
 diff --git a/xbmc/filesystem/SpecialProtocol.cpp b/xbmc/filesystem/SpecialProtocol.cpp
-index 189ddfa..c2b49b5 100644
+index 189ddfa..6b1352d 100644
 --- a/xbmc/filesystem/SpecialProtocol.cpp
 +++ b/xbmc/filesystem/SpecialProtocol.cpp
-@@ -209,7 +209,10 @@ std::string CSpecialProtocol::TranslatePathConvertCase(const std::string& path)
+@@ -25,6 +25,10 @@
+ #include "utils/StringUtils.h"
+ #endif
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ const CProfileManager *CSpecialProtocol::m_profileManager = nullptr;
+ 
+ void CSpecialProtocol::RegisterProfileManager(const CProfileManager &profileManager)
+@@ -195,6 +199,15 @@ std::string CSpecialProtocol::TranslatePath(const CURL &url)
+       translatedPath.clear();
+   }
+ 
++#if defined(TARGET_VITA)
++  if (RootDir == "home" && FileName.compare(0, 7, "addons/") == 0)
++  {
++    const std::string addon = FileName.substr(7);
++    if (!addon.empty() && VITA::IsDeepAddon(addon.substr(0, addon.find('/'))))
++      translatedPath = VITA::DEEP_ADDONS + addon;
++  }
++#endif
++
+   // check if we need to recurse in
+   if (URIUtils::IsSpecial(translatedPath))
+   { // we need to recurse in, as there may be multiple translations required
+@@ -209,7 +222,10 @@ std::string CSpecialProtocol::TranslatePathConvertCase(const std::string& path)
  {
    std::string translatedPath = TranslatePath(path);
  
