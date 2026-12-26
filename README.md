@@ -102,7 +102,7 @@ Before Kodi opens, a progress screen checks the repositories, updates add-ons an
 
 ## Widevine
 
-**Experimental.** Tested on one console: Google's module downloads and loads, a protected song played in full, and a protected 508x254 video played smoothly for 22 minutes without a break and could be skipped through. Its colours may be slightly off, as the picture comes from the module without saying which colour standard it uses.
+**Experimental.** Tested on one console: Google's module downloads and loads, and protected video plays from Apple TV, Disney+, Hulu, Max, Paramount+, Crunchyroll and Frndly TV, at 270p to 720p. 720p is near the limit. A 22-minute stretch played smoothly. For some streams the picture's colours may be slightly off, where it comes from the module without saying which colour standard it uses.
 
 You need:
 
@@ -110,7 +110,7 @@ You need:
 - Google's Widevine module, which is not included. The first time a video needs it, Kodi asks whether to download it from Google. This is a 1.2 GB Chrome OS image, deleted afterwards, and can take 40 minutes or more. You can also copy a 32-bit ARM `libwidevinecdm.so` to `ux0:data/kodi-spdw/cdm/`.
 - To restart Kodi once the module is there, if the video does not start: about 25 MB is kept for it as Kodi starts.
 
-Streams are limited to 480p by default, as video is decoded in software. This is in the settings of *InputStream Adaptive*. Services that ask for a certified device will refuse the Vita. Add-ons that depend on *InputStream Helper* may not start, as it does not know the Vita.
+Streams are limited to 480p by default, as video is decoded in software. This is in the settings of *InputStream Adaptive*. Services that ask for a certified device will refuse the Vita. *InputStream Helper* does not know the Vita, and is not needed: its own option to disable it is on by default here.
 
 IPTV channels use InputStream Adaptive when the playlist asks for it with `#KODIPROP:inputstream=inputstream.adaptive`.
 

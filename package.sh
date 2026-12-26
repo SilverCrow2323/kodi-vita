@@ -59,7 +59,10 @@ if [ -z "${PUBLIC:-}" ] && [ -d extra ]; then cp -r extra/. $S/addons/; for a in
 "$TP" -dupecheck -input "$K/addons/skin.estuary/media" -output $S/addons/skin.estuary/media/Textures.xbt >/dev/null
 for t in "$K"/addons/skin.estuary/themes/*; do "$TP" -dupecheck -input "$t" -output "$S/addons/skin.estuary/media/$(basename "$t").xbt" >/dev/null; done
 # client IPTV interno, skin e aspetto SPDW
-mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/prepare.py $S/system/spdw/; [ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
+mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/inputstreamhelper.xml spdw/prepare.py $S/system/spdw/
+# FreeType here finds no letters in NotoMono
+sed -i "s/NotoMono-Regular.ttf/NotoSans-Regular.ttf/" $S/addons/skin.estuary/xml/Font.xml
+[ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
 python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S "$TP" "${ISA_SRC:-$K/../isa}"
 cp "$P/lib/kodi_cdm.skprx" $S/
 PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL" "$P/lib/pycrypto"

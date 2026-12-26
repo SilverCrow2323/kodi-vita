@@ -126,11 +126,16 @@ int main(int argc, char* argv[])
     vita_bootlog("Widevine: %d KB kept for it", kb);
   LogMemory();
 
-  for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple"})
+  for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple",
+                        "userdata/addon_data/script.module.inputstreamhelper"})
     sceIoMkdir((std::string("ux0:data/kodi-spdw/") + d).c_str(), 0777);
   SeedFile("app0:system/spdw/iptv-1.xml",
            "ux0:data/kodi-spdw/userdata/addon_data/pvr.iptvsimple/instance-settings-1.xml");
   SeedFile("app0:system/spdw/guisettings.xml", "ux0:data/kodi-spdw/userdata/guisettings.xml");
+  // InputStream Helper installa Widevine solo sui sistemi che conosce, e altrove ferma l'addon. Qui ci pensa
+  // InputStream Adaptive: l'opzione "Disable InputStream Helper" e' la sua, e si puo' cambiare
+  SeedFile("app0:system/spdw/inputstreamhelper.xml",
+           "ux0:data/kodi-spdw/userdata/addon_data/script.module.inputstreamhelper/settings.xml");
 
   VITA::LoadTweaks(); // frequenze e scelte del menu SELECT
 

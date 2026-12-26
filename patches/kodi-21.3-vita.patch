@@ -70,7 +70,7 @@ index 3343bf1..f01f645 100644
  
    if (!deps.empty() && m_addon->HasType(AddonType::REPOSITORY))
 diff --git a/xbmc/addons/AddonManager.cpp b/xbmc/addons/AddonManager.cpp
-index 2922b66..08cb816 100644
+index 2922b66..4ffaac3 100644
 --- a/xbmc/addons/AddonManager.cpp
 +++ b/xbmc/addons/AddonManager.cpp
 @@ -40,6 +40,10 @@
@@ -84,22 +84,24 @@ index 2922b66..08cb816 100644
  using namespace XFILE;
  
  namespace ADDON
-@@ -676,6 +680,9 @@ bool CAddonMgr::FindAddon(const std::string& addonId,
+@@ -676,6 +680,10 @@ bool CAddonMgr::FindAddon(const std::string& addonId,
    if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
      FindAddons(installedAddons, "special://xbmc/addons");
    FindAddons(installedAddons, "special://home/addons");
 +#if defined(TARGET_VITA)
-+  FindAddons(installedAddons, VITA::DEEP_ADDONS);
++  if (XFILE::CDirectory::Exists(VITA::DEEP_ADDONS))
++    FindAddons(installedAddons, VITA::DEEP_ADDONS);
 +#endif
  
    const auto it = installedAddons.find(addonId);
    if (it == installedAddons.cend() || it->second->Version() != addonVersion)
-@@ -708,6 +715,9 @@ bool CAddonMgr::FindAddons()
+@@ -708,6 +716,10 @@ bool CAddonMgr::FindAddons()
    if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
      FindAddons(installedAddons, "special://xbmc/addons");
    FindAddons(installedAddons, "special://home/addons");
 +#if defined(TARGET_VITA)
-+  FindAddons(installedAddons, VITA::DEEP_ADDONS);
++  if (XFILE::CDirectory::Exists(VITA::DEEP_ADDONS))
++    FindAddons(installedAddons, VITA::DEEP_ADDONS);
 +#endif
  
    std::set<std::string> installed;
@@ -287,6 +289,19 @@ index a05ffab..9979473 100644
  
    g_sysinfo.Refresh();
  
+diff --git a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
+index 7c43d20..52632a6 100644
+--- a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
++++ b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
+@@ -352,7 +352,7 @@ protected:
+   bool m_extSuspended = false;
+   bool m_isWinSysReg = false;
+ 
+-  enum
++  enum : int // ApplySettingsToFormat writes an int in it
+   {
+     MODE_RAW,
+     MODE_TRANSCODE,
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
 index d66378f..02be069 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp

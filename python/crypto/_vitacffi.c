@@ -57,12 +57,30 @@ static PyObject *lookup(PyObject *self, PyObject *args)
 	return PyErr_Format(PyExc_AttributeError, "no function %s in %s", name, module);
 }
 
-static int known(void *address)
+/* its place in the table, or -1 */
+static int find(void *address)
 {
 	size_t i;
 
 	for (i = 0; i < sizeof(functions) / sizeof(functions[0]); i++)
 		if (functions[i].address == address)
+			return (int)i;
+	return -1;
+}
+
+/* These take from milliseconds to seconds. Other threads must have Python's
+ * lock meanwhile: an add-on that makes an RSA key stopped all the others.
+ * (ctypes always lets go of it, which costs more than most calls here.) */
+static int slow(int function)
+{
+	static const char *const names[] = {
+		"monty_pow", "monty_multiply", "_scalar", "scryptROMix",
+		"EKSBlowfish", "bcrypt", NULL
+	};
+	int i;
+
+	for (i = 0; names[i] != NULL; i++)
+		if (strstr(functions[function].name, names[i]) != NULL)
 			return 1;
 	return 0;
 }
@@ -72,7 +90,8 @@ static PyObject *call(PyObject *self, PyObject *const *args, Py_ssize_t nargs)
 	Py_buffer held[MAX_ARGS];
 	PyObject *result = NULL;
 	W w[MAX_WORDS] = { 0 };
-	int n = 0, nheld = 0;
+	int n = 0, nheld = 0, function, value;
+	size_t bytes = 0;
 	Py_ssize_t i;
 	void *address;
 
@@ -84,7 +103,8 @@ static PyObject *call(PyObject *self, PyObject *const *args, Py_ssize_t nargs)
 	address = PyLong_AsVoidPtr(args[0]);
 	if (address == NULL && PyErr_Occurred())
 		return NULL;
-	if (!known(address)) {
+	function = find(address);
+	if (function < 0) {
 		PyErr_SetString(PyExc_ValueError, "call: not one of its functions");
 		return NULL;
 	}
@@ -115,6 +135,7 @@ static PyObject *call(PyObject *self, PyObject *const *args, Py_ssize_t nargs)
 		} else {
 			if (PyObject_GetBuffer(a, &held[nheld], PyBUF_SIMPLE) < 0)
 				goto done;
+			bytes += (size_t)held[nheld].len;
 			w[n++] = (W)held[nheld++].buf;
 		}
 		if (n > MAX_WORDS - 3) {
@@ -123,8 +144,16 @@ static PyObject *call(PyObject *self, PyObject *const *args, Py_ssize_t nargs)
 		}
 	}
 	/* words it does not take are the caller's to clean up: no harm */
-	result = PyLong_FromLong(((Function)address)(w[0], w[1], w[2], w[3], w[4],
-		w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14], w[15]));
+#define CALL value = ((Function)address)(w[0], w[1], w[2], w[3], w[4], w[5], w[6], \
+		w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14], w[15])
+	if (bytes > 16384 || slow(function)) {
+		Py_BEGIN_ALLOW_THREADS
+		CALL;
+		Py_END_ALLOW_THREADS
+	} else {
+		CALL;
+	}
+	result = PyLong_FromLong(value);
 done:
 	while (nheld > 0)
 		PyBuffer_Release(&held[--nheld]);

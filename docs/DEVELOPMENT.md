@@ -95,5 +95,8 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - `DirectoryVita.cpp` does not `stat()` what it lists: the directory entry has the type, size and date. With a `stat()` of each entry, listing the root of `ux0:` took a whole console down (the emulator does not show it). The likely reason is the slash at the end of folders (`ux0:/app/`), as VitaSurf looks them up without it and is fine.
 - A path has at most 10 names after the drive; one more fails with `EINVAL`. Add-ons are unpacked in `addons-temp/` and not in `addons/temp/`, which is a folder deeper than where they go. An add-on too deep for `addons/` (YouTube, Plex) goes in `ux0:kodi-addons/`, which has 2 names more; `special://home/addons/<id>/` finds it there (`DeepAddons.cpp`). One still too deep there is not installed, and an error says why.
 - PyCryptodome's C code is in the executable (`pycrypto.sh`). `python/crypto/` has what calls it without `ctypes`, and the name `Crypto` for `Cryptodome`.
+- Enums are as short as they can be here. Kodi's `(int*)&m_mode` in ActiveAE wrote past a 1-byte one, into the vtable pointer after it, and Kodi crashed as it closed. Look for such casts first when memory is overwritten.
+- FreeType here finds no letters in NotoMono, so `package.sh` has Estuary use NotoSans for it.
+- With the screen off the Vita stops the interface thread: Kodi, and tests of it, wait until it is on.
 - libass keeps every subtitle line it has drawn, up to 128 MB and more by default. `DVDSubtitlesLibass.cpp` limits it to 8 MB.
 - After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.
