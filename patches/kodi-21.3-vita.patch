@@ -28,6 +28,19 @@ index b348084..ee45d82 100644
      if ( (strFilename[1] == ':') || (strFilename[0] == '/') )
  #else
      if ( strFilename[1] == ':' || (strFilename[0] == '\\' && strFilename[1] == '\\'))
+diff --git a/xbmc/addons/AddonInstaller.cpp b/xbmc/addons/AddonInstaller.cpp
+index 3343bf1..e0f62b8 100644
+--- a/xbmc/addons/AddonInstaller.cpp
++++ b/xbmc/addons/AddonInstaller.cpp
+@@ -429,7 +429,7 @@ bool CAddonInstaller::InstallFromZip(const std::string &path)
+     CLog::Log(
+         LOGERROR,
+         "CAddonInstaller: installing addon failed '{}' - itemsize: {}, first item is folder: {}",
+-        CURL::GetRedacted(path), items.Size(), items[0]->m_bIsFolder);
++        CURL::GetRedacted(path), items.Size(), !items.IsEmpty() && items[0]->m_bIsFolder);
+     return false;
+   }
+ 
 diff --git a/xbmc/addons/RepositoryUpdater.cpp b/xbmc/addons/RepositoryUpdater.cpp
 index c662e9f..03fe89a 100644
 --- a/xbmc/addons/RepositoryUpdater.cpp
