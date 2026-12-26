@@ -7,7 +7,7 @@ T=$(cd "$(dirname "$0")" && pwd); W=$(realpath -m "${1:-$T/work}"); P=$W/prefix;
 mkdir -p "$W"/{src,build,log,pk} "$P"/{lib,include}
 CC=arm-vita-eabi-gcc CXX=arm-vita-eabi-g++ AR=arm-vita-eabi-ar
 R=https://github.com/vitasdk/packages/releases/download/master
-for p in vitaGL vitaShaRK libmathneon SceShaccCgExt taihen zlib cpython3 curl openssl-1.1.1 freetype fribidi harfbuzz libass libjpeg-turbo libpng libxml2 xz bzip2 expat tinyxml2 libogg libvorbis zstd; do
+for p in vitaGL vitaShaRK libmathneon SceShaccCgExt taihen kubridge zlib cpython3 curl openssl-1.1.1 freetype fribidi harfbuzz libass libjpeg-turbo libpng libxml2 xz bzip2 expat tinyxml2 libogg libvorbis zstd; do
   [ -s "$W/pk/$p.txz" ] || curl -fsSL -o "$W/pk/$p.txz" "$R/$p.tar.xz"; tar xf "$W/pk/$p.txz" -C "$P"; done; echo "OK pacchetti VitaSDK"
 get(){ [ -d "$W/src/$3" ] || git -c advice.detachedHead=false clone -q --depth 1 -b "$2" "$1" "$W/src/$3"; }
 get https://github.com/fmtlib/fmt 9.1.0 fmt; get https://github.com/gabime/spdlog v1.12.0 spdlog
@@ -27,8 +27,9 @@ cm spdlog spdlog -DCMAKE_CXX_FLAGS=-U__STRICT_ANSI__ -DSPDLOG_FMT_EXTERNAL=ON -D
 cm taglib taglib -DBUILD_TESTING=OFF -DBUILD_BINDINGS=OFF -DBUILD_EXAMPLES=OFF
 cm pcre pcre-8.39 -DPCRE_SUPPORT_UTF=ON -DPCRE_SUPPORT_UNICODE_PROPERTIES=ON -DPCRE_BUILD_PCREGREP=OFF -DPCRE_BUILD_TESTS=OFF
 cm lzo lzo-2.10 -DENABLE_STATIC=ON -DENABLE_SHARED=OFF
-get https://github.com/SonicMastr/cpython-vita 3.11 cpython; "$T/pymods.sh" "$W/src/cpython" "$P"
+cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; get https://github.com/SonicMastr/cpython-vita 3.11 cpython; "$T/pymods.sh" "$W/src/cpython" "$P"
 get https://github.com/python-pillow/Pillow 10.4.0 pillow; "$T/pillow.sh" "$W/src/pillow" "$P"
+[ -d "$W/src/pycryptodomex" ] || { curl -fsSL -o "$W/pk/pycryptodomex.tgz" https://files.pythonhosted.org/packages/source/p/pycryptodomex/pycryptodomex-3.23.0.tar.gz; echo "71909758f010c82bc99b0abf4ea12012c98962fbf0583c2164f8b84533c2e4da  $W/pk/pycryptodomex.tgz" | sha256sum -c --quiet; tar xf "$W/pk/pycryptodomex.tgz" -C "$W/src"; mv "$W/src/pycryptodomex-3.23.0" "$W/src/pycryptodomex"; }; "$T/pycrypto.sh" "$W/src/pycryptodomex" "$P"
 get https://github.com/zeux/pugixml v1.14 pugixml; get https://github.com/kodi-pvr/pvr.iptvsimple Omega iptvsimple
 O=$W/build/small; mkdir -p "$O"; cd "$O"
 $CC -O2 -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=1 -DSQLITE_MUTEX_PTHREADS -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_WAL -DSQLITE_TEMP_STORE=3 -DSQLITE_ENABLE_COLUMN_METADATA -c "$T/vendor/sqlite/sqlite3.c"; rm -f "$P/lib/libsqlite3.a"; $AR rcs "$P/lib/libsqlite3.a" sqlite3.o; cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; echo "OK sqlite"
@@ -46,5 +47,6 @@ if [ -z "${NO_FFMPEG:-}" ]; then
     && make distclean \
     && ../../src/ffmpeg/configure "${FC[@]}" --enable-network --enable-openssl --enable-libxml2 --extra-libs="-lssl -lcrypto -lpthread -lz -lm" && make -j"$J" && make install && python3 "$T/enum32.py" "$P/include"; } >"$W/log/ffmpeg" 2>&1 || { echo "ERRORE ffmpeg"; exit 1; }; echo "OK ffmpeg"; fi
 cd "$W"; get https://github.com/xbmc/xbmc 21.3-Omega xbmc; echo "OK sorgente Kodi 21.3"
+"$T/isa.sh" "$W" "$P" "$W/src/xbmc"
 "$T/iptv.sh" "$W/src/iptvsimple" "$W/src/pugixml" "$W/src/xbmc" "$P"
 echo "Dipendenze pronte in $P"

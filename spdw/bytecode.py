@@ -1,4 +1,4 @@
-"""Precompila tutto il Python del pacchetto: bytecode.py <python311.zip> <pkg> <PIL>   (serve python3.11 sul PC)
+"""Precompila tutto il Python del pacchetto: bytecode.py <python311.zip> <pkg> <PIL> <PyCryptodome>   (serve python3.11 sul PC)
 app0: e' in sola lettura, quindi la Vita non puo' salvare i .pyc e ricompilerebbe ogni file a ogni apertura."""
 import importlib.util
 import marshal
@@ -30,6 +30,9 @@ with zipfile.ZipFile(SRC) as a, zipfile.ZipFile(S / "system/python/lib/python311
         put(n, a.read(n))
     for f in sorted(PIL.glob("*.py")):  # la parte C di Pillow e' dentro eboot.bin
         put("PIL/" + f.name + "c", pyc(f.read_bytes(), "./PIL/" + f.name))
+    for f in sorted(pathlib.Path(sys.argv[4]).rglob("*.py")):  # come sopra, per PyCryptodome
+        n = f.relative_to(sys.argv[4]).as_posix()
+        put(n + "c", pyc(f.read_bytes(), "./" + n))
     for n, f in mine.items():
         put(n, pyc(f.read_bytes(), "./" + f.name))
 

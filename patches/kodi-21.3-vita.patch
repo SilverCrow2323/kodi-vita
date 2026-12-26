@@ -28,6 +28,174 @@ index b348084..ee45d82 100644
      if ( (strFilename[1] == ':') || (strFilename[0] == '/') )
  #else
      if ( strFilename[1] == ':' || (strFilename[0] == '\\' && strFilename[1] == '\\'))
+diff --git a/xbmc/addons/AddonInstaller.cpp b/xbmc/addons/AddonInstaller.cpp
+index 3343bf1..f01f645 100644
+--- a/xbmc/addons/AddonInstaller.cpp
++++ b/xbmc/addons/AddonInstaller.cpp
+@@ -49,6 +49,10 @@
+ #include <memory>
+ #include <mutex>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
+ using namespace ADDON;
+ using namespace KODI::MESSAGING;
+@@ -429,7 +433,7 @@ bool CAddonInstaller::InstallFromZip(const std::string &path)
+     CLog::Log(
+         LOGERROR,
+         "CAddonInstaller: installing addon failed '{}' - itemsize: {}, first item is folder: {}",
+-        CURL::GetRedacted(path), items.Size(), items[0]->m_bIsFolder);
++        CURL::GetRedacted(path), items.Size(), !items.IsEmpty() && items[0]->m_bIsFolder);
+     return false;
+   }
+ 
+@@ -1023,6 +1027,16 @@ bool CAddonInstallJob::DoFileOperation(FileAction action, CFileItemList &items,
+ 
+ bool CAddonInstallJob::Install(const std::string &installFrom, const RepositoryPtr& repo)
+ {
++#if defined(TARGET_VITA)
++  if (VITA::AddonNames(installFrom) > VITA::MAX_DEEP_NAMES)
++  {
++    CLog::Log(LOGERROR, "CAddonInstallJob[{}]: its folders are too deep for the Vita",
++              m_addon->ID());
++    ReportInstallError(m_addon->ID(), m_addon->ID(), "Its folders are too deep for the PS Vita");
++    return false;
++  }
++#endif
++
+   const auto& deps = m_addon->GetDependencies();
+ 
+   if (!deps.empty() && m_addon->HasType(AddonType::REPOSITORY))
+diff --git a/xbmc/addons/AddonManager.cpp b/xbmc/addons/AddonManager.cpp
+index 2922b66..4ffaac3 100644
+--- a/xbmc/addons/AddonManager.cpp
++++ b/xbmc/addons/AddonManager.cpp
+@@ -40,6 +40,10 @@
+ #include <set>
+ #include <utility>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
+ 
+ namespace ADDON
+@@ -676,6 +680,10 @@ bool CAddonMgr::FindAddon(const std::string& addonId,
+   if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
+     FindAddons(installedAddons, "special://xbmc/addons");
+   FindAddons(installedAddons, "special://home/addons");
++#if defined(TARGET_VITA)
++  if (XFILE::CDirectory::Exists(VITA::DEEP_ADDONS))
++    FindAddons(installedAddons, VITA::DEEP_ADDONS);
++#endif
+ 
+   const auto it = installedAddons.find(addonId);
+   if (it == installedAddons.cend() || it->second->Version() != addonVersion)
+@@ -708,6 +716,10 @@ bool CAddonMgr::FindAddons()
+   if (!CSpecialProtocol::ComparePath("special://xbmcbin/addons", "special://xbmc/addons"))
+     FindAddons(installedAddons, "special://xbmc/addons");
+   FindAddons(installedAddons, "special://home/addons");
++#if defined(TARGET_VITA)
++  if (XFILE::CDirectory::Exists(VITA::DEEP_ADDONS))
++    FindAddons(installedAddons, VITA::DEEP_ADDONS);
++#endif
+ 
+   std::set<std::string> installed;
+   for (const auto& addon : installedAddons)
+diff --git a/xbmc/addons/FilesystemInstaller.cpp b/xbmc/addons/FilesystemInstaller.cpp
+index 0f7b32d..0274a0d 100644
+--- a/xbmc/addons/FilesystemInstaller.cpp
++++ b/xbmc/addons/FilesystemInstaller.cpp
+@@ -16,19 +16,41 @@
+ #include "utils/URIUtils.h"
+ #include "utils/log.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
+ 
+ CFilesystemInstaller::CFilesystemInstaller()
+   : m_addonFolder(CSpecialProtocol::TranslatePath("special://home/addons/")),
++#if defined(TARGET_VITA)
++    // A path has at most 10 names here. In addons/temp, an add-on would be one deeper than where
++    // it goes, and one with deep folders (script.module.myconnpy) could not be unpacked
++    m_tempFolder(CSpecialProtocol::TranslatePath("special://home/addons-temp/"))
++#else
+     m_tempFolder(CSpecialProtocol::TranslatePath("special://home/addons/temp/"))
++#endif
+ {
+ }
+ 
+ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const std::string& addonId)
+ {
++#if defined(TARGET_VITA)
++  const bool deep = VITA::AddonNames(archive) > VITA::MAX_NAMES;
++  if (deep)
++  {
++    m_addonFolder = VITA::DEEP_ADDONS;
++    m_tempFolder = std::string(VITA::DEEP_ADDONS) + ".tmp-";
++  }
++  auto addonFolder = URIUtils::AddFileToFolder(m_addonFolder, addonId);
++  auto newAddonData = m_tempFolder + StringUtils::CreateUUID();
++  auto oldAddonData = m_tempFolder + StringUtils::CreateUUID();
++#else
+   auto addonFolder = URIUtils::AddFileToFolder(m_addonFolder, addonId);
+   auto newAddonData = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
+   auto oldAddonData = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
++#endif
+ 
+   if (!CDirectory::Create(newAddonData))
+     return false;
+@@ -36,6 +58,9 @@ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const
+   if (!UnpackArchive(archive, newAddonData))
+   {
+     CLog::Log(LOGERROR, "Failed to unpack archive '{}' to '{}'", archive, newAddonData);
++#if defined(TARGET_VITA)
++    CDirectory::RemoveRecursive(newAddonData);
++#endif
+     return false;
+   }
+ 
+@@ -64,12 +89,33 @@ bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const
+       CLog::Log(LOGWARNING, "Failed to delete old addon files in '{}'", oldAddonData);
+     }
+   }
++#if defined(TARGET_VITA)
++  // another version of it may be in the other place
++  VITA::SetDeepAddon(addonId, false);
++  const std::string other =
++      deep ? CSpecialProtocol::TranslatePath("special://home/addons/" + addonId)
++           : VITA::DEEP_ADDONS + addonId;
++  VITA::SetDeepAddon(addonId, deep);
++  if (CDirectory::Exists(other) && !CDirectory::RemoveRecursive(other))
++    CLog::Log(LOGWARNING, "Failed to delete old addon files in '{}'", other);
++#endif
+   return true;
+ }
+ 
+ bool CFilesystemInstaller::UnInstallFromFilesystem(const std::string& addonFolder)
+ {
++#if defined(TARGET_VITA)
++  if (StringUtils::StartsWith(addonFolder, VITA::DEEP_ADDONS))
++  {
++    m_tempFolder = std::string(VITA::DEEP_ADDONS) + ".tmp-";
++    std::string id = addonFolder.substr(std::string(VITA::DEEP_ADDONS).size());
++    URIUtils::RemoveSlashAtEnd(id);
++    VITA::SetDeepAddon(id, false);
++  }
++  auto tempFolder = m_tempFolder + StringUtils::CreateUUID();
++#else
+   auto tempFolder = URIUtils::AddFileToFolder(m_tempFolder, StringUtils::CreateUUID());
++#endif
+   if (!CFile::Rename(addonFolder, tempFolder))
+   {
+     CLog::Log(LOGERROR, "Failed to move old addon files from '{}' to '{}'", addonFolder,
 diff --git a/xbmc/addons/RepositoryUpdater.cpp b/xbmc/addons/RepositoryUpdater.cpp
 index c662e9f..03fe89a 100644
 --- a/xbmc/addons/RepositoryUpdater.cpp
@@ -121,6 +289,19 @@ index a05ffab..9979473 100644
  
    g_sysinfo.Refresh();
  
+diff --git a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
+index 7c43d20..52632a6 100644
+--- a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
++++ b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.h
+@@ -352,7 +352,7 @@ protected:
+   bool m_extSuspended = false;
+   bool m_isWinSysReg = false;
+ 
+-  enum
++  enum : int // ApplySettingsToFormat writes an int in it
+   {
+     MODE_RAW,
+     MODE_TRANSCODE,
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
 index d66378f..02be069 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
@@ -216,6 +397,35 @@ index 1aebc3d..20924bd 100644
      if ((strRes && strRes < selectedRes) && selectedBitrate < bandwidth)
        continue;
  
+diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
+index 66127c2..d661bb2 100644
+--- a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
++++ b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
+@@ -44,7 +44,8 @@ void CDVDDemuxUtils::FreeDemuxPacket(DemuxPacket* pPacket)
+       }
+     }
+     if (pPacket->cryptoInfo)
+-      delete pPacket->cryptoInfo;
++      // as what it was made as: its base has no destructor, to free the arrays in it
++      delete static_cast<DemuxCryptoInfo*>(pPacket->cryptoInfo);
+     delete pPacket;
+   }
+ }
+diff --git a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
+index 7bcdf8c..df27b23 100644
+--- a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
++++ b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
+@@ -67,6 +67,10 @@ CDVDSubtitlesLibass::CDVDSubtitlesLibass()
+ 
+   if (!m_renderer)
+     throw std::runtime_error("Libass render failed to initialize");
++#if defined(__vita__)
++  // Else it keeps each line it has drawn, to 128 MB and more: 1 MB a minute of an episode
++  ass_set_cache_limits(m_renderer, 1000, 8);
++#endif
+ }
+ 
+ CDVDSubtitlesLibass::~CDVDSubtitlesLibass()
 diff --git a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp b/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
 index d7795f7..35ec146 100644
 --- a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
@@ -436,10 +646,37 @@ index 94f7bd9..8afda60 100644
    m_source.IoControl(IOCTRL_SET_CACHE, this);
  
 diff --git a/xbmc/filesystem/SpecialProtocol.cpp b/xbmc/filesystem/SpecialProtocol.cpp
-index 189ddfa..c2b49b5 100644
+index 189ddfa..6b1352d 100644
 --- a/xbmc/filesystem/SpecialProtocol.cpp
 +++ b/xbmc/filesystem/SpecialProtocol.cpp
-@@ -209,7 +209,10 @@ std::string CSpecialProtocol::TranslatePathConvertCase(const std::string& path)
+@@ -25,6 +25,10 @@
+ #include "utils/StringUtils.h"
+ #endif
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ const CProfileManager *CSpecialProtocol::m_profileManager = nullptr;
+ 
+ void CSpecialProtocol::RegisterProfileManager(const CProfileManager &profileManager)
+@@ -195,6 +199,15 @@ std::string CSpecialProtocol::TranslatePath(const CURL &url)
+       translatedPath.clear();
+   }
+ 
++#if defined(TARGET_VITA)
++  if (RootDir == "home" && FileName.compare(0, 7, "addons/") == 0)
++  {
++    const std::string addon = FileName.substr(7);
++    if (!addon.empty() && VITA::IsDeepAddon(addon.substr(0, addon.find('/'))))
++      translatedPath = VITA::DEEP_ADDONS + addon;
++  }
++#endif
++
+   // check if we need to recurse in
+   if (URIUtils::IsSpecial(translatedPath))
+   { // we need to recurse in, as there may be multiple translations required
+@@ -209,7 +222,10 @@ std::string CSpecialProtocol::TranslatePathConvertCase(const std::string& path)
  {
    std::string translatedPath = TranslatePath(path);
  
@@ -662,10 +899,10 @@ index 67f3d14..b4131bb 100644
  
      if (m_invoker->GetState() != InvokerStateScriptDone)
 diff --git a/xbmc/interfaces/python/XBPython.cpp b/xbmc/interfaces/python/XBPython.cpp
-index 5fdd176..4c019d9 100644
+index 5fdd176..2e2674b 100644
 --- a/xbmc/interfaces/python/XBPython.cpp
 +++ b/xbmc/interfaces/python/XBPython.cpp
-@@ -39,6 +39,19 @@
+@@ -39,6 +39,20 @@
  
  #include <algorithm>
  
@@ -680,12 +917,13 @@ index 5fdd176..4c019d9 100644
 +extern "C" PyObject* PyInit__imagingft();
 +extern "C" PyObject* PyInit__imagingmath();
 +extern "C" PyObject* PyInit__imagingmorph();
++extern "C" PyObject* PyInit__vitacffi(); // PyCryptodome
 +#endif
 +
  // Only required for Py3 < 3.7
  PyThreadState* savestate;
  
-@@ -543,6 +556,19 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
+@@ -543,6 +557,23 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
      CHTTPPythonWsgiInvoker::GlobalInitializeModules();
  #endif
  
@@ -699,8 +937,12 @@ index 5fdd176..4c019d9 100644
 +    PyImport_AppendInittab("PIL._imagingft", PyInit__imagingft);
 +    PyImport_AppendInittab("PIL._imagingmath", PyInit__imagingmath);
 +    PyImport_AppendInittab("PIL._imagingmorph", PyInit__imagingmorph);
++    PyImport_AppendInittab("_vitacffi", PyInit__vitacffi);
 +    Py_OptimizeFlag = 2; // python311.zip contiene moduli compilati con -OO
 +    PySys_AddXOption(L"frozen_modules=off"); // usa vitapath.py corretto dello zip
++    // Same folder as PYTHONHOME, but set this way Python does not look for files beside its "executable".
++    // It has none here, and the console answers ENODEV, not ENOENT, which Python takes as fatal.
++    Py_SetPythonHome(L"app0:system/python");
 +#endif
      Py_Initialize();
  
