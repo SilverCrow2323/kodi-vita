@@ -16,7 +16,7 @@ By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 | Area | Included |
 | --- | --- |
 | Interface | Estuary (default), Confluence and Quartz; other skins can be installed from repositories |
-| Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat` and Pillow; repositories and zip installs |
+| Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat`, Pillow and PyCryptodome; repositories and zip installs |
 | Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
 | Adaptive streams | InputStream Adaptive built in: DASH, HLS and Smooth Streaming, Widevine and ClearKey |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
@@ -33,7 +33,7 @@ By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 
 ### Not available
 
-Hardware H.264 decoding, `ctypes`, PyCryptodome, DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
+Hardware H.264 decoding, `ctypes`, DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
 
 ## Requirements
 

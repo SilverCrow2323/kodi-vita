@@ -62,7 +62,7 @@ for t in "$K"/addons/skin.estuary/themes/*; do "$TP" -dupecheck -input "$t" -out
 mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/prepare.py $S/system/spdw/; [ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
 python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S "$TP" "${ISA_SRC:-$K/../isa}"
 cp "$P/lib/kodi_cdm.skprx" $S/
-PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL"
+PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL" "$P/lib/pycrypto"
 vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.11 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
 A=(); while IFS= read -r f; do A+=(-a "$S/$f=$f"); done < <(cd $S; find . -type f -printf '%P\n' | sort)
 for f in icon0 pic0; do A+=(-a "art/$f.png=sce_sys/$f.png"); done; for f in bg startup; do A+=(-a "art/$f.png=sce_sys/livearea/contents/$f.png"); done

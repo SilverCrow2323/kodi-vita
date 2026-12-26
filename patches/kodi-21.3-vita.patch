@@ -41,6 +41,33 @@ index 3343bf1..e0f62b8 100644
      return false;
    }
  
+diff --git a/xbmc/addons/FilesystemInstaller.cpp b/xbmc/addons/FilesystemInstaller.cpp
+index 0f7b32d..124d3c1 100644
+--- a/xbmc/addons/FilesystemInstaller.cpp
++++ b/xbmc/addons/FilesystemInstaller.cpp
+@@ -20,7 +20,13 @@ using namespace XFILE;
+ 
+ CFilesystemInstaller::CFilesystemInstaller()
+   : m_addonFolder(CSpecialProtocol::TranslatePath("special://home/addons/")),
++#if defined(TARGET_VITA)
++    // A path has at most 10 names here. In addons/temp, an add-on would be one deeper than where
++    // it goes, and one with deep folders (script.module.myconnpy) could not be unpacked
++    m_tempFolder(CSpecialProtocol::TranslatePath("special://home/addons-temp/"))
++#else
+     m_tempFolder(CSpecialProtocol::TranslatePath("special://home/addons/temp/"))
++#endif
+ {
+ }
+ 
+@@ -106,5 +112,8 @@ bool CFilesystemInstaller::UnpackArchive(std::string path, const std::string& de
+     files[i]->Select(true);
+ 
+   CFileOperationJob job(CFileOperationJob::ActionCopy, files, dest);
++#if defined(TARGET_VITA)
++  job.SkipTooDeep();
++#endif
+   return job.DoWork();
+ }
 diff --git a/xbmc/addons/RepositoryUpdater.cpp b/xbmc/addons/RepositoryUpdater.cpp
 index c662e9f..03fe89a 100644
 --- a/xbmc/addons/RepositoryUpdater.cpp
@@ -704,10 +731,10 @@ index 67f3d14..b4131bb 100644
  
      if (m_invoker->GetState() != InvokerStateScriptDone)
 diff --git a/xbmc/interfaces/python/XBPython.cpp b/xbmc/interfaces/python/XBPython.cpp
-index 5fdd176..c4b4936 100644
+index 5fdd176..2e2674b 100644
 --- a/xbmc/interfaces/python/XBPython.cpp
 +++ b/xbmc/interfaces/python/XBPython.cpp
-@@ -39,6 +39,19 @@
+@@ -39,6 +39,20 @@
  
  #include <algorithm>
  
@@ -722,12 +749,13 @@ index 5fdd176..c4b4936 100644
 +extern "C" PyObject* PyInit__imagingft();
 +extern "C" PyObject* PyInit__imagingmath();
 +extern "C" PyObject* PyInit__imagingmorph();
++extern "C" PyObject* PyInit__vitacffi(); // PyCryptodome
 +#endif
 +
  // Only required for Py3 < 3.7
  PyThreadState* savestate;
  
-@@ -543,6 +556,22 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
+@@ -543,6 +557,23 @@ bool XBPython::OnScriptInitialized(ILanguageInvoker* invoker)
      CHTTPPythonWsgiInvoker::GlobalInitializeModules();
  #endif
  
@@ -741,6 +769,7 @@ index 5fdd176..c4b4936 100644
 +    PyImport_AppendInittab("PIL._imagingft", PyInit__imagingft);
 +    PyImport_AppendInittab("PIL._imagingmath", PyInit__imagingmath);
 +    PyImport_AppendInittab("PIL._imagingmorph", PyInit__imagingmorph);
++    PyImport_AppendInittab("_vitacffi", PyInit__vitacffi);
 +    Py_OptimizeFlag = 2; // python311.zip contiene moduli compilati con -OO
 +    PySys_AddXOption(L"frozen_modules=off"); // usa vitapath.py corretto dello zip
 +    // Same folder as PYTHONHOME, but set this way Python does not look for files beside its "executable".
@@ -883,6 +912,51 @@ index 4e20f79..18e78e1 100644
      if (bReturn)
      {
        database->CommitDeleteQueries();
+diff --git a/xbmc/utils/FileOperationJob.cpp b/xbmc/utils/FileOperationJob.cpp
+index b9466b2..09c7fd0 100644
+--- a/xbmc/utils/FileOperationJob.cpp
++++ b/xbmc/utils/FileOperationJob.cpp
+@@ -177,6 +177,15 @@ bool CFileOperationJob::DoProcess(FileAction action,
+       if (!strDestFile.empty()) // only do this if we have a destination
+         strnewDestFile = URIUtils::ChangeBasePath(pItem->GetPath(), strFileName, strDestFile); // Convert (URL) encoding + slashes (if source / target differ)
+ 
++#if defined(TARGET_VITA)
++      if (m_skipTooDeep && StringUtils::Tokenize(strnewDestFile, "/").size() > 10)
++      {
++        CLog::Log(LOGWARNING, "Left out, as it is too deep for the Vita: {}",
++                  CURL::GetRedacted(pItem->GetPath()));
++        continue;
++      }
++#endif
++
+       if (pItem->m_bIsFolder)
+       {
+         // in ActionReplace mode all subdirectories will be removed by the below
+diff --git a/xbmc/utils/FileOperationJob.h b/xbmc/utils/FileOperationJob.h
+index 7284c62..ff7257d 100644
+--- a/xbmc/utils/FileOperationJob.h
++++ b/xbmc/utils/FileOperationJob.h
+@@ -45,6 +45,12 @@ public:
+                         const CFileItemList& items,
+                         const std::string& strDestFile);
+ 
++#if defined(TARGET_VITA)
++  /*! \brief Leave out, with a line in the log, what is too deep for the Vita: a path has at most
++   10 names. For add-ons, where one such file would keep the whole of it from being installed */
++  void SkipTooDeep() { m_skipTooDeep = true; }
++#endif
++
+   const std::string &GetAverageSpeed() const { return m_avgSpeed; }
+   const std::string &GetCurrentOperation() const { return m_currentOperation; }
+   const std::string &GetCurrentFile() const { return m_currentFile; }
+@@ -88,4 +94,7 @@ private:
+   bool m_displayProgress = false;
+   int m_heading = 0;
+   int m_line = 0;
++#if defined(TARGET_VITA)
++  bool m_skipTooDeep = false;
++#endif
+ };
 diff --git a/xbmc/utils/log.cpp b/xbmc/utils/log.cpp
 index 24bd507..194e0c7 100644
 --- a/xbmc/utils/log.cpp
