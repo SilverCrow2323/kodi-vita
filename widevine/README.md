@@ -12,7 +12,7 @@ Built into this Kodi by `isa.sh`, and tested on one Vita.
 | Kernel bridge `kodi_cdm.skprx` | runs on a Vita |
 | Google's real module, 4.10.2662.3 | runs unmodified under qemu-arm: loads, makes licence requests, starts again, and decodes clear H.264 to the same pictures as FFmpeg |
 | The download, from Google | gets that module, on Linux and on a Vita |
-| Real licences on a Vita | seven video services and one of music; H.264 and HEVC, 270p to 720p |
+| Real licences on a Vita | eight video services and one of music; H.264 and HEVC, 270p to 720p |
 | Closing a protected video and starting another | seven in a row |
 
 ## How it fits together

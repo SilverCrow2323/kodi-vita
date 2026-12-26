@@ -102,7 +102,7 @@ Before Kodi opens, a progress screen checks the repositories, updates add-ons an
 
 ## Widevine
 
-**Experimental.** Tested on one console: Google's module downloads and loads, and protected video plays from Apple TV, Disney+, Hulu, Max, Paramount+, Crunchyroll and Frndly TV, at 270p to 720p. 720p is near the limit. A 22-minute stretch played smoothly. For some streams the picture's colours may be slightly off, where it comes from the module without saying which colour standard it uses.
+**Experimental.** Tested on one console: Google's module downloads and loads, and protected video plays from Apple TV, Disney+, Hulu, Max, Paramount+, Crunchyroll and Frndly TV, at 270p to 720p, and from Netflix with one line of its add-on changed, as it does not recognise the Vita. 720p is near the limit. A 22-minute stretch played smoothly. For some streams the picture's colours may be slightly off, where it comes from the module without saying which colour standard it uses.
 
 You need:
 
