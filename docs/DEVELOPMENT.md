@@ -100,5 +100,6 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - With the screen off the Vita stops the interface thread: Kodi, and tests of it, wait until it is on.
 - Python 3.11 lets a waiting thread ask only its own interpreter for the GIL, and each Kodi add-on has its own: one that computed stopped all others for as long as it took. `patches/cpython-gil.patch` asks the thread that has it. `pymods.sh` applies it.
 - The SDK's `localtime_r()` fails where the local time is before 1970, so near 0 west of Greenwich. `LocalTime.c` takes its place. The emulator is on UTC and does not show it.
+- The Vita refuses to connect a UDP socket to port 0, as programs do to learn their own address. `UdpConnect.c` uses port 9 then.
 - libass keeps every subtitle line it has drawn, up to 128 MB and more by default. `DVDSubtitlesLibass.cpp` limits it to 8 MB.
 - After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.
