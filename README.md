@@ -110,7 +110,7 @@ You need:
 - Google's Widevine module, which is not included. The first time a video needs it, Kodi asks whether to download it from Google. This is a 1.2 GB Chrome OS image, deleted afterwards, and can take 40 minutes or more. You can also copy a 32-bit ARM `libwidevinecdm.so` to `ux0:data/kodi-spdw/cdm/`.
 - To restart Kodi once the module is there, if the video does not start: about 25 MB is kept for it as Kodi starts.
 
-Streams are limited to 480p by default, as video is decoded in software. This is in the settings of *InputStream Adaptive*. Services that ask for a certified device will refuse the Vita. *InputStream Helper* does not know the Vita, and is not needed: its own option to disable it is on by default here.
+Streams are limited to 480p by default, as video is decoded in software. This is in the settings of *InputStream Adaptive*. A service can refuse devices without hardware protection, as the Vita is to it, or give them a lower quality; none of those above refused it. *InputStream Helper* does not know the Vita, and is not needed: its own option to disable it is on by default here.
 
 IPTV channels use InputStream Adaptive when the playlist asks for it with `#KODIPROP:inputstream=inputstream.adaptive`.
 
