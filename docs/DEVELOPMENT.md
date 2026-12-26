@@ -98,5 +98,6 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - Enums are as short as they can be here. Kodi's `(int*)&m_mode` in ActiveAE wrote past a 1-byte one, into the vtable pointer after it, and Kodi crashed as it closed. Look for such casts first when memory is overwritten.
 - FreeType here finds no letters in NotoMono, so `package.sh` has Estuary use NotoSans for it.
 - With the screen off the Vita stops the interface thread: Kodi, and tests of it, wait until it is on.
+- Python 3.11 lets a waiting thread ask only its own interpreter for the GIL, and each Kodi add-on has its own: one that computed stopped all others for as long as it took. `patches/cpython-gil.patch` asks the thread that has it. `pymods.sh` applies it.
 - libass keeps every subtitle line it has drawn, up to 128 MB and more by default. `DVDSubtitlesLibass.cpp` limits it to 8 MB.
 - After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.

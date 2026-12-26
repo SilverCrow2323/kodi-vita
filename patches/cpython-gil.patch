@@ -1,0 +1,51 @@
+diff --git a/Python/ceval_gil.h b/Python/ceval_gil.h
+index 476ed7f..4014528 100644
+--- a/Python/ceval_gil.h
++++ b/Python/ceval_gil.h
+@@ -204,6 +204,37 @@ tstate_must_exit(PyThreadState *tstate)
+ }
+ 
+ 
++/* Ask the thread that has the GIL to give it up. In 3.11 a waiting thread asks
++   its own interpreter only, and one in another interpreter never hears of it: a
++   Kodi add-on that computes stops all the others until it is done (3.13 asks
++   the holder, too). The holder is looked for in the lists, and only compared:
++   its interpreter may be on its way out. */
++static void
++request_gil_drop(PyInterpreterState *own)
++{
++    _PyRuntimeState *runtime = own->runtime;
++    PyThreadState *holder = (PyThreadState *)_Py_atomic_load_relaxed(
++        &runtime->gilstate.tstate_current);
++    PyInterpreterState *interp;
++    PyThreadState *t;
++
++    if (holder == NULL) {
++        return;                 /* it is letting go */
++    }
++    PyThread_acquire_lock(runtime->interpreters.mutex, WAIT_LOCK);
++    for (interp = runtime->interpreters.head; interp != NULL; interp = interp->next) {
++        for (t = interp->threads.head; t != NULL; t = t->next) {
++            if (t == holder) {
++                SET_GIL_DROP_REQUEST(interp);
++                goto done;
++            }
++        }
++    }
++done:
++    PyThread_release_lock(runtime->interpreters.mutex);
++}
++
++
+ /* Take the GIL.
+ 
+    The function saves errno at entry and restores its value at exit.
+@@ -270,7 +301,7 @@ take_gil(PyThreadState *tstate)
+             }
+             assert(is_tstate_valid(tstate));
+ 
+-            SET_GIL_DROP_REQUEST(interp);
++            request_gil_drop(interp);
+             drop_requested = 1;
+         }
+     }
