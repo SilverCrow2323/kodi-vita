@@ -52,21 +52,20 @@ void VITA::SetDeepAddon(const std::string& id, bool deep)
     Ids().erase(id);
 }
 
-bool VITA::IsTooDeep(const std::string& archive)
+int VITA::AddonNames(const std::string& archive)
 {
   CURL url(archive);
   if (!url.IsProtocol("zip"))
     url = URIUtils::CreateArchivePath("zip", url, "");
   std::vector<SZipEntry> entries;
   if (!g_ZipManager.GetZipList(url, entries))
-    return false;
+    return 0;
+  int most = 0;
   for (const SZipEntry& entry : entries)
   {
     std::string name = entry.name;
     URIUtils::RemoveSlashAtEnd(name);
-    // data/kodi-spdw/addons/, poi il percorso nello zip, che comincia con la cartella dell'addon
-    if (3 + std::count(name.begin(), name.end(), '/') + 1 > 10)
-      return true;
+    most = std::max(most, static_cast<int>(std::count(name.begin(), name.end(), '/')) + 1);
   }
-  return false;
+  return most;
 }

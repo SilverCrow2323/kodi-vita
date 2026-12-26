@@ -29,10 +29,21 @@ index b348084..ee45d82 100644
  #else
      if ( strFilename[1] == ':' || (strFilename[0] == '\\' && strFilename[1] == '\\'))
 diff --git a/xbmc/addons/AddonInstaller.cpp b/xbmc/addons/AddonInstaller.cpp
-index 3343bf1..e0f62b8 100644
+index 3343bf1..f01f645 100644
 --- a/xbmc/addons/AddonInstaller.cpp
 +++ b/xbmc/addons/AddonInstaller.cpp
-@@ -429,7 +429,7 @@ bool CAddonInstaller::InstallFromZip(const std::string &path)
+@@ -49,6 +49,10 @@
+ #include <memory>
+ #include <mutex>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/DeepAddons.h"
++#endif
++
+ using namespace XFILE;
+ using namespace ADDON;
+ using namespace KODI::MESSAGING;
+@@ -429,7 +433,7 @@ bool CAddonInstaller::InstallFromZip(const std::string &path)
      CLog::Log(
          LOGERROR,
          "CAddonInstaller: installing addon failed '{}' - itemsize: {}, first item is folder: {}",
@@ -41,6 +52,23 @@ index 3343bf1..e0f62b8 100644
      return false;
    }
  
+@@ -1023,6 +1027,16 @@ bool CAddonInstallJob::DoFileOperation(FileAction action, CFileItemList &items,
+ 
+ bool CAddonInstallJob::Install(const std::string &installFrom, const RepositoryPtr& repo)
+ {
++#if defined(TARGET_VITA)
++  if (VITA::AddonNames(installFrom) > VITA::MAX_DEEP_NAMES)
++  {
++    CLog::Log(LOGERROR, "CAddonInstallJob[{}]: its folders are too deep for the Vita",
++              m_addon->ID());
++    ReportInstallError(m_addon->ID(), m_addon->ID(), "Its folders are too deep for the PS Vita");
++    return false;
++  }
++#endif
++
+   const auto& deps = m_addon->GetDependencies();
+ 
+   if (!deps.empty() && m_addon->HasType(AddonType::REPOSITORY))
 diff --git a/xbmc/addons/AddonManager.cpp b/xbmc/addons/AddonManager.cpp
 index 2922b66..08cb816 100644
 --- a/xbmc/addons/AddonManager.cpp
@@ -77,7 +105,7 @@ index 2922b66..08cb816 100644
    std::set<std::string> installed;
    for (const auto& addon : installedAddons)
 diff --git a/xbmc/addons/FilesystemInstaller.cpp b/xbmc/addons/FilesystemInstaller.cpp
-index 0f7b32d..13dee56 100644
+index 0f7b32d..0274a0d 100644
 --- a/xbmc/addons/FilesystemInstaller.cpp
 +++ b/xbmc/addons/FilesystemInstaller.cpp
 @@ -16,19 +16,41 @@
@@ -105,7 +133,7 @@ index 0f7b32d..13dee56 100644
  bool CFilesystemInstaller::InstallToFilesystem(const std::string& archive, const std::string& addonId)
  {
 +#if defined(TARGET_VITA)
-+  const bool deep = VITA::IsTooDeep(archive);
++  const bool deep = VITA::AddonNames(archive) > VITA::MAX_NAMES;
 +  if (deep)
 +  {
 +    m_addonFolder = VITA::DEEP_ADDONS;
@@ -166,15 +194,6 @@ index 0f7b32d..13dee56 100644
    if (!CFile::Rename(addonFolder, tempFolder))
    {
      CLog::Log(LOGERROR, "Failed to move old addon files from '{}' to '{}'", addonFolder,
-@@ -106,5 +152,8 @@ bool CFilesystemInstaller::UnpackArchive(std::string path, const std::string& de
-     files[i]->Select(true);
- 
-   CFileOperationJob job(CFileOperationJob::ActionCopy, files, dest);
-+#if defined(TARGET_VITA)
-+  job.SkipTooDeep();
-+#endif
-   return job.DoWork();
- }
 diff --git a/xbmc/addons/RepositoryUpdater.cpp b/xbmc/addons/RepositoryUpdater.cpp
 index c662e9f..03fe89a 100644
 --- a/xbmc/addons/RepositoryUpdater.cpp
@@ -1046,51 +1065,6 @@ index 4e20f79..18e78e1 100644
      if (bReturn)
      {
        database->CommitDeleteQueries();
-diff --git a/xbmc/utils/FileOperationJob.cpp b/xbmc/utils/FileOperationJob.cpp
-index b9466b2..09c7fd0 100644
---- a/xbmc/utils/FileOperationJob.cpp
-+++ b/xbmc/utils/FileOperationJob.cpp
-@@ -177,6 +177,15 @@ bool CFileOperationJob::DoProcess(FileAction action,
-       if (!strDestFile.empty()) // only do this if we have a destination
-         strnewDestFile = URIUtils::ChangeBasePath(pItem->GetPath(), strFileName, strDestFile); // Convert (URL) encoding + slashes (if source / target differ)
- 
-+#if defined(TARGET_VITA)
-+      if (m_skipTooDeep && StringUtils::Tokenize(strnewDestFile, "/").size() > 10)
-+      {
-+        CLog::Log(LOGWARNING, "Left out, as it is too deep for the Vita: {}",
-+                  CURL::GetRedacted(pItem->GetPath()));
-+        continue;
-+      }
-+#endif
-+
-       if (pItem->m_bIsFolder)
-       {
-         // in ActionReplace mode all subdirectories will be removed by the below
-diff --git a/xbmc/utils/FileOperationJob.h b/xbmc/utils/FileOperationJob.h
-index 7284c62..ff7257d 100644
---- a/xbmc/utils/FileOperationJob.h
-+++ b/xbmc/utils/FileOperationJob.h
-@@ -45,6 +45,12 @@ public:
-                         const CFileItemList& items,
-                         const std::string& strDestFile);
- 
-+#if defined(TARGET_VITA)
-+  /*! \brief Leave out, with a line in the log, what is too deep for the Vita: a path has at most
-+   10 names. For add-ons, where one such file would keep the whole of it from being installed */
-+  void SkipTooDeep() { m_skipTooDeep = true; }
-+#endif
-+
-   const std::string &GetAverageSpeed() const { return m_avgSpeed; }
-   const std::string &GetCurrentOperation() const { return m_currentOperation; }
-   const std::string &GetCurrentFile() const { return m_currentFile; }
-@@ -88,4 +94,7 @@ private:
-   bool m_displayProgress = false;
-   int m_heading = 0;
-   int m_line = 0;
-+#if defined(TARGET_VITA)
-+  bool m_skipTooDeep = false;
-+#endif
- };
 diff --git a/xbmc/utils/log.cpp b/xbmc/utils/log.cpp
 index 24bd507..194e0c7 100644
 --- a/xbmc/utils/log.cpp
