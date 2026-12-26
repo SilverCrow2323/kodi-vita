@@ -216,6 +216,35 @@ index 1aebc3d..20924bd 100644
      if ((strRes && strRes < selectedRes) && selectedBitrate < bandwidth)
        continue;
  
+diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
+index 66127c2..d661bb2 100644
+--- a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
++++ b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxUtils.cpp
+@@ -44,7 +44,8 @@ void CDVDDemuxUtils::FreeDemuxPacket(DemuxPacket* pPacket)
+       }
+     }
+     if (pPacket->cryptoInfo)
+-      delete pPacket->cryptoInfo;
++      // as what it was made as: its base has no destructor, to free the arrays in it
++      delete static_cast<DemuxCryptoInfo*>(pPacket->cryptoInfo);
+     delete pPacket;
+   }
+ }
+diff --git a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
+index 7bcdf8c..df27b23 100644
+--- a/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
++++ b/xbmc/cores/VideoPlayer/DVDSubtitles/DVDSubtitlesLibass.cpp
+@@ -67,6 +67,10 @@ CDVDSubtitlesLibass::CDVDSubtitlesLibass()
+ 
+   if (!m_renderer)
+     throw std::runtime_error("Libass render failed to initialize");
++#if defined(__vita__)
++  // Else it keeps each line it has drawn, to 128 MB and more: 1 MB a minute of an episode
++  ass_set_cache_limits(m_renderer, 1000, 8);
++#endif
+ }
+ 
+ CDVDSubtitlesLibass::~CDVDSubtitlesLibass()
 diff --git a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp b/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp
 index d7795f7..35ec146 100644
 --- a/xbmc/cores/VideoPlayer/VideoPlayerAudio.cpp

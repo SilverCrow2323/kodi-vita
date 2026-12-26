@@ -100,7 +100,7 @@ Before Kodi opens, a progress screen checks the repositories, updates add-ons an
 
 ## Widevine
 
-**Experimental.** Tested on one console: Google's module downloads and loads, a protected song played in full, and a protected 508x254 video started and could be skipped through. Long playback of protected video has not been checked. Its colours may be slightly off, as the picture comes from the module without saying which colour standard it uses.
+**Experimental.** Tested on one console: Google's module downloads and loads, a protected song played in full, and a protected 508x254 video played smoothly for 22 minutes without a break and could be skipped through. Its colours may be slightly off, as the picture comes from the module without saying which colour standard it uses.
 
 You need:
 

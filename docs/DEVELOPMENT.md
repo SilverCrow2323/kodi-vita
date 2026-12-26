@@ -92,4 +92,5 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - Widevine needs 25 MB of addresses in one piece. `main.cpp` keeps them, only when the module is on the card, before vitaGL takes the free memory.
 - Use a VitaSDK without extra packages installed: a newer `fmt` in it hides the one Kodi needs.
 - Python gets its home with `Py_SetPythonHome`: with `PYTHONHOME` alone it looks for files beside its executable, for which the console (not Vita3K) answers `ENODEV`, and it exits.
+- libass keeps every subtitle line it has drawn, up to 128 MB and more by default. `DVDSubtitlesLibass.cpp` limits it to 8 MB.
 - After changing a Kodi source file, remove its entry from `obj/state.json` to force `ubuild.py` to rebuild it.
