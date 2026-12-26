@@ -29,7 +29,7 @@ cm pcre pcre-8.39 -DPCRE_SUPPORT_UTF=ON -DPCRE_SUPPORT_UNICODE_PROPERTIES=ON -DP
 cm lzo lzo-2.10 -DENABLE_STATIC=ON -DENABLE_SHARED=OFF
 cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; get https://github.com/SonicMastr/cpython-vita 3.11 cpython; "$T/pymods.sh" "$W/src/cpython" "$P"
 get https://github.com/python-pillow/Pillow 10.4.0 pillow; "$T/pillow.sh" "$W/src/pillow" "$P"
-[ -d src/pycryptodomex ] || { curl -sSLf https://files.pythonhosted.org/packages/source/p/pycryptodomex/pycryptodomex-3.23.0.tar.gz -o pycryptodomex.tar.gz; echo "71909758f010c82bc99b0abf4ea12012c98962fbf0583c2164f8b84533c2e4da  pycryptodomex.tar.gz" | sha256sum -c; tar xzf pycryptodomex.tar.gz; mv pycryptodomex-3.23.0 src/pycryptodomex; rm pycryptodomex.tar.gz; }; "$T/pycrypto.sh" "$W/src/pycryptodomex" "$P"
+[ -d "$W/src/pycryptodomex" ] || { curl -fsSL -o "$W/pk/pycryptodomex.tgz" https://files.pythonhosted.org/packages/source/p/pycryptodomex/pycryptodomex-3.23.0.tar.gz; echo "71909758f010c82bc99b0abf4ea12012c98962fbf0583c2164f8b84533c2e4da  $W/pk/pycryptodomex.tgz" | sha256sum -c --quiet; tar xf "$W/pk/pycryptodomex.tgz" -C "$W/src"; mv "$W/src/pycryptodomex-3.23.0" "$W/src/pycryptodomex"; }; "$T/pycrypto.sh" "$W/src/pycryptodomex" "$P"
 get https://github.com/zeux/pugixml v1.14 pugixml; get https://github.com/kodi-pvr/pvr.iptvsimple Omega iptvsimple
 O=$W/build/small; mkdir -p "$O"; cd "$O"
 $CC -O2 -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=1 -DSQLITE_MUTEX_PTHREADS -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_WAL -DSQLITE_TEMP_STORE=3 -DSQLITE_ENABLE_COLUMN_METADATA -c "$T/vendor/sqlite/sqlite3.c"; rm -f "$P/lib/libsqlite3.a"; $AR rcs "$P/lib/libsqlite3.a" sqlite3.o; cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; echo "OK sqlite"
