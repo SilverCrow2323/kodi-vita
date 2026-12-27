@@ -9,6 +9,8 @@
  *  count > 0: permessi liberi;  count < 0: numero di thread in attesa.
  */
 #ifndef LIGHTSEMA_TEST
+#include "Standstill.h"
+
 #include <psp2/kernel/error.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
@@ -78,13 +80,8 @@ static int cancelled(void)
   return bits & 1;
 }
 
-static int pend(LightSema* s, const unsigned int* msecs, int cancellable)
+static int sleepOn(LightSema* s, const unsigned int* msecs, int cancellable)
 {
-  if (cancellable && cancelled())
-    return SEMA_INTERRUPTED;
-  if (__atomic_fetch_sub(&s->count, 1, __ATOMIC_ACQ_REL) > 0)
-    return SEMA_OK;
-
   SceUID id = kernelSema(s);
   const uint64_t start = sceKernelGetProcessTimeWide();
   const uint64_t limit = msecs ? (uint64_t)*msecs * 1000 : UINT64_MAX;
@@ -108,6 +105,20 @@ static int pend(LightSema* s, const unsigned int* msecs, int cancellable)
     if (sceKernelGetProcessTimeWide() - start >= limit)
       return giveUp(s) ? SEMA_TIMEOUT : SEMA_OK;
   }
+}
+
+static int pend(LightSema* s, const unsigned int* msecs, int cancellable)
+{
+  if (cancellable && cancelled())
+    return SEMA_INTERRUPTED;
+  if (__atomic_fetch_sub(&s->count, 1, __ATOMIC_ACQ_REL) > 0)
+    return SEMA_OK;
+  VITA_NOTE("it waits for another thread")
+  const int place = vita_wait_begins(__builtin_frame_address(0));
+  const int result = sleepOn(s, msecs, cancellable);
+  vita_wait_ends(place);
+  VITA_NOTE_END
+  return result;
 }
 
 int __wrap_pte_osSemaphoreCreate(int initial, int* handle)

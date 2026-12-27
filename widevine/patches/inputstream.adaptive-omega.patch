@@ -1,0 +1,317 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8be1dda..9be737a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -12,6 +12,16 @@ set(CMAKE_FIND_FRAMEWORK LAST)
+ # Sets the default path where the CDM library is contained (affects the default value of the add-on settings)
+ set(DECRYPTERPATH "special://home/cdm")
+ 
++# Run the Widevine CDM through Kodi Vita's runtime (its widevine/ directory) and not dlopen
++option(ENABLE_VITA_CDM "Use the PS Vita Widevine runtime" OFF)
++set(VITA_CDM_DIR "" CACHE PATH "Kodi Vita's widevine directory, for ENABLE_VITA_CDM")
++if(ENABLE_VITA_CDM)
++  if(NOT EXISTS "${VITA_CDM_DIR}/adapter/vita_cdm_adapter.h")
++    message(FATAL_ERROR "ENABLE_VITA_CDM needs VITA_CDM_DIR, Kodi Vita's widevine directory")
++  endif()
++  add_definitions(-DISA_VITA_CDM)
++endif()
++
+ find_package(Kodi REQUIRED)
+ find_package(pugixml REQUIRED)
+ find_package(Bento4 REQUIRED)
+diff --git a/inputstream.adaptive/resources/language/resource.language.en_gb/strings.po b/inputstream.adaptive/resources/language/resource.language.en_gb/strings.po
+index 1577ec4..f720532 100644
+--- a/inputstream.adaptive/resources/language/resource.language.en_gb/strings.po
++++ b/inputstream.adaptive/resources/language/resource.language.en_gb/strings.po
+@@ -336,3 +336,43 @@ msgstr ""
+ msgctxt "#30241"
+ msgid "Saves the license data for example: initial data, challenge data and response data, in the \"cdm\" folder of the Kodi data folder."
+ msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30242"
++msgid "Widevine"
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30243"
++msgid "This video needs Google's Widevine, which Kodi does not include. Get it from Google now, under Google's terms? It is a 1.2 GB download, deleted afterwards, and can take 40 minutes or more."
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30244"
++msgid "Downloading"
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30245"
++msgid "Checking the download"
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30246"
++msgid "Looking for Widevine in it"
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30247"
++msgid "Asking Google for the download"
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30248"
++msgid "Widevine could not be downloaded."
++msgstr ""
++
++#. PS Vita: getting the Widevine module
++msgctxt "#30249"
++msgid "Widevine was downloaded. Restart Kodi, then play the video again."
++msgstr ""
+diff --git a/lib/cdm/CMakeLists.txt b/lib/cdm/CMakeLists.txt
+index 8144782..153c9b4 100644
+--- a/lib/cdm/CMakeLists.txt
++++ b/lib/cdm/CMakeLists.txt
+@@ -9,17 +9,30 @@ else()
+   set(CDMTYPE "posix.cc")
+ endif()
+ 
+-add_library(cdm_library STATIC
+-  cdm/debug.cpp
+-  cdm/base/native_library.cc
+-  cdm/base/native_library_${CDMTYPE}
+-  cdm/media/cdm/cdm_adapter.cc
+-  cdm/media/cdm/cdm_adapter.h
+-)
++if(ENABLE_VITA_CDM)
++  include(${VITA_CDM_DIR}/sources.cmake)
++  add_library(cdm_library STATIC
++    cdm/debug.cpp
++    cdm/media/cdm/cdm_adapter.h
++    ${VITA_CDM_SOURCES}
++  )
++  target_include_directories(cdm_library PUBLIC ${VITA_CDM_INCLUDE_DIRS})
++  target_link_libraries(cdm_library ${VITA_CDM_LIBRARIES})
++else()
++  add_library(cdm_library STATIC
++    cdm/debug.cpp
++    cdm/base/native_library.cc
++    cdm/base/native_library_${CDMTYPE}
++    cdm/media/cdm/cdm_adapter.cc
++    cdm/media/cdm/cdm_adapter.h
++  )
++endif()
+ 
+ target_include_directories(cdm_library PUBLIC ${PROJECT_SOURCE_DIR})
+ 
+-set_target_properties(cdm_library PROPERTIES POSITION_INDEPENDENT_CODE True)
++if(NOT VITA) # its executables can not hold the relocations
++  set_target_properties(cdm_library PROPERTIES POSITION_INDEPENDENT_CODE True)
++endif()
+ 
+ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+   target_link_libraries(cdm_library "-framework CoreFoundation")
+diff --git a/lib/cdm/cdm/media/cdm/cdm_adapter.h b/lib/cdm/cdm/media/cdm/cdm_adapter.h
+index 7720a4e..c05ee0b 100644
+--- a/lib/cdm/cdm/media/cdm/cdm_adapter.h
++++ b/lib/cdm/cdm/media/cdm/cdm_adapter.h
+@@ -17,9 +17,11 @@
+ #include <atomic>
+ #include <future>
+ 
++#ifndef ISA_VITA_CDM
+ #include "../../base/native_library.h"
+ #include "../../base/compiler_specific.h"
+ #include "../../base/macros.h"
++#endif
+ #include "api/content_decryption_module.h"
+ #include "../base/cdm_config.h"
+ 
+@@ -75,6 +77,13 @@ private:
+   uint64_t m_pts;
+ };
+ 
++#ifdef ISA_VITA_CDM
++}  // namespace media
++
++#include "vita_cdm_adapter.h"
++
++namespace media {
++#else
+ class CdmAdapter : public std::enable_shared_from_this<CdmAdapter>,
+                    public cdm::Host_10,
+                    public cdm::Host_11,
+@@ -285,6 +294,7 @@ private:
+   uint8_t *data_buffer_;
+   bool opened_;
+ };
++#endif  // ISA_VITA_CDM
+ 
+ 
+ }  // namespace media
+diff --git a/lib/mpegts/CMakeLists.txt b/lib/mpegts/CMakeLists.txt
+index 9f9c591..a604436 100644
+--- a/lib/mpegts/CMakeLists.txt
++++ b/lib/mpegts/CMakeLists.txt
+@@ -37,6 +37,8 @@ add_library(mpegts STATIC
+ 
+ target_include_directories(mpegts PRIVATE ${PROJECT_SOURCE_DIR}/mpegts PUBLIC ${PROJECT_SOURCE_DIR})
+ 
+-set_target_properties(mpegts PROPERTIES POSITION_INDEPENDENT_CODE True)
++if(NOT VITA) # its executables can not hold the relocations
++  set_target_properties(mpegts PROPERTIES POSITION_INDEPENDENT_CODE True)
++endif()
+ 
+ source_group_by_folder(mpegts)
+diff --git a/lib/webm_parser/CMakeLists.txt b/lib/webm_parser/CMakeLists.txt
+index 05b7221..8af11c0 100644
+--- a/lib/webm_parser/CMakeLists.txt
++++ b/lib/webm_parser/CMakeLists.txt
+@@ -98,7 +98,9 @@ target_include_directories(webm_parser
+                            PRIVATE ${PROJECT_SOURCE_DIR}/include
+                            PUBLIC ${PROJECT_SOURCE_DIR}/include)
+ 
+-set_target_properties(webm_parser PROPERTIES POSITION_INDEPENDENT_CODE True)
++if(NOT VITA) # its executables can not hold the relocations
++  set_target_properties(webm_parser PROPERTIES POSITION_INDEPENDENT_CODE True)
++endif()
+ 
+ # Fix C++17 Win UWP build error on src/master_parser.h line 156 and 160 with C4996.
+ # NOTE: Check sometimes libwebm becomes update byself in future to fix about!
+diff --git a/src/Session.cpp b/src/Session.cpp
+index f2b0f1e..0087f92 100644
+--- a/src/Session.cpp
++++ b/src/Session.cpp
+@@ -555,7 +555,12 @@ bool CSession::InitializeDRM(bool addDefaultKID /* = false */)
+ 
+         if (session.m_decrypterCaps.flags & DRM::DecrypterCapabilites::SSD_INVALID)
+         {
+-          m_adaptiveTree->m_currentPeriod->RemovePSSHSet(static_cast<std::uint16_t>(ses));
++          LOG::Log(LOGERROR, "The CDM does not decrypt a stream with this license");
++          // With HLS this is reached as a stream is opened (PrepareStream), when removing its
++          // representation would leave it with a pointer to nothing. It is kept then, and its
++          // samples fail to decrypt.
++          if (m_streams.empty())
++            m_adaptiveTree->m_currentPeriod->RemovePSSHSet(static_cast<std::uint16_t>(ses));
+         }
+         else if (session.m_decrypterCaps.flags & DRM::DecrypterCapabilites::SSD_SECURE_PATH)
+         {
+diff --git a/src/Session.h b/src/Session.h
+index c4bd77a..32e2578 100644
+--- a/src/Session.h
++++ b/src/Session.h
+@@ -14,7 +14,9 @@
+ #include "decrypters/IDecrypter.h"
+ 
+ #include <bento4/Ap4.h>
++#ifndef __vita__
+ #include <kodi/tools/DllHelper.h>
++#endif
+ 
+ #if defined(ANDROID)
+ #include <kodi/platform/android/System.h>
+@@ -346,7 +348,9 @@ protected:
+ private:
+   std::string m_manifestUrl;
+   std::vector<uint8_t> m_serverCertificate;
++#ifndef __vita__ // not used, and it would need a dynamic loader
+   std::unique_ptr<kodi::tools::CDllHelper> m_dllHelper;
++#endif
+   DRM::IDecrypter* m_decrypter{nullptr};
+ 
+   struct CCdmSession
+diff --git a/src/decrypters/widevine/WVCencSingleSampleDecrypter.cpp b/src/decrypters/widevine/WVCencSingleSampleDecrypter.cpp
+index b4ffbe2..191d009 100644
+--- a/src/decrypters/widevine/WVCencSingleSampleDecrypter.cpp
++++ b/src/decrypters/widevine/WVCencSingleSampleDecrypter.cpp
+@@ -776,6 +776,10 @@ AP4_Result CWVCencSingleSampleDecrypter::DecryptSampleData(AP4_UI32 poolId,
+ {
+   if (!m_wvCdmAdapter.GetCdmAdapter())
+   {
++#ifdef ISA_VITA_CDM
++    // the data is encrypted, and must not go on to a decoder as it is
++    return AP4_ERROR_INVALID_STATE;
++#endif
+     dataOut.SetData(dataIn.GetData(), dataIn.GetDataSize());
+     return AP4_SUCCESS;
+   }
+@@ -1027,6 +1031,11 @@ AP4_Result CWVCencSingleSampleDecrypter::DecryptSampleData(AP4_UI32 poolId,
+     else
+     {
+       LogDecryptError(ret, fragInfo.m_key);
++#ifdef ISA_VITA_CDM
++      // one that follows could succeed, and hide that this part is missing
++      dataOut.SetDataSize(0);
++      return AP4_ERROR_INVALID_PARAMETERS;
++#endif
+     }
+   }
+   return (ret == cdm::Status::kSuccess) ? AP4_SUCCESS : AP4_ERROR_INVALID_PARAMETERS;
+@@ -1132,9 +1141,9 @@ VIDEOCODEC_RETVAL CWVCencSingleSampleDecrypter::VideoFrameDataToPicture(
+       picture->stride[i] = videoFrame.Stride(static_cast<cdm::VideoPlane>(i));
+     }
+     picture->videoFormat = media::ToSSDVideoFormat(videoFrame.Format());
++    // only this object: its memory is Kodi's, which has it now
++    delete static_cast<CdmFixedBuffer*>(videoFrame.FrameBuffer());
+     videoFrame.SetFrameBuffer(nullptr); //marker for "No Picture"
+-
+-    delete (CdmFixedBuffer*)(videoFrame.FrameBuffer());
+     m_videoFrames.pop_front();
+ 
+     return VC_PICTURE;
+diff --git a/src/decrypters/widevine/WVDecrypter.cpp b/src/decrypters/widevine/WVDecrypter.cpp
+index c67fa08..11d8cc1 100644
+--- a/src/decrypters/widevine/WVDecrypter.cpp
++++ b/src/decrypters/widevine/WVDecrypter.cpp
+@@ -17,6 +17,9 @@
+ #include "utils/log.h"
+ 
+ #include <kodi/Filesystem.h>
++#ifdef ISA_VITA_CDM
++#include "cdm_get.h"
++#endif
+ 
+ using namespace DRM;
+ using namespace UTILS;
+@@ -47,8 +50,21 @@ bool CWVDecrypter::OpenDRMSystem(std::string_view licenseURL,
+     LOG::LogF(LOGERROR, "License Key property cannot be empty");
+     return false;
+   }
++#ifdef ISA_VITA_CDM
++  bool isDownloaded{false};
++  if (!vitacdm::GetModule(m_libraryPath, isDownloaded))
++  {
++    LOG::LogF(LOGERROR, "There is no Widevine CDM in %s", m_libraryPath.c_str());
++    return false;
++  }
++#endif
+   m_WVCdmAdapter = new CWVCdmAdapter(licenseURL, serverCertificate, config, this);
+ 
++#ifdef ISA_VITA_CDM
++  if (isDownloaded && !m_WVCdmAdapter->GetCdmAdapter())
++    vitacdm::SayRestart();
++#endif
++
+   return m_WVCdmAdapter->GetCdmAdapter() != nullptr;
+ }
+ 
+diff --git a/src/oscompat.cpp b/src/oscompat.cpp
+index 4d3fa15..a5f2506 100644
+--- a/src/oscompat.cpp
++++ b/src/oscompat.cpp
+@@ -12,6 +12,16 @@
+ 
+ time_t _mkgmtime(struct tm *tm)
+ {
++#ifdef __vita__
++  // newlib has no timegm. Days are counted in years that begin in March
++  const int months = tm->tm_year * 12 + tm->tm_mon - 2;
++  const int year = 1900 + (months >= 0 ? months / 12 : -((11 - months) / 12));
++  const int month = months - (year - 1900) * 12;
++  const long long days = 365LL * year + year / 4 - year / 100 + year / 400 +
++                         (153 * month + 2) / 5 + tm->tm_mday - 1 - 719468;
++  return static_cast<time_t>(((days * 24 + tm->tm_hour) * 60 + tm->tm_min) * 60 + tm->tm_sec);
++#else
+   return timegm(tm);
++#endif
+ }
+ #endif

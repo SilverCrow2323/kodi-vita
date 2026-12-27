@@ -47,6 +47,8 @@ extern int vita_max_pixels, vita_max_bandwidth, vita_skip_loop_filter, vita_imag
 extern int _newlib_heap_size_user;
 }
 
+extern "C" void vita_shared_forget(void);
+
 namespace
 {
 constexpr const char* INI = "ux0:data/kodi-spdw/tweaks.ini";
@@ -509,6 +511,7 @@ void VITA::TweaksTick()
   {
     lastFree = now;
     FreeImages();
+    vita_shared_forget();
     vita_bootlog("low memory: unused images freed, heap now %d MB", HeapUsed() >> 20);
   }
   if (auto* dialog = Dialog(); dialog && dialog->IsDialogRunning())

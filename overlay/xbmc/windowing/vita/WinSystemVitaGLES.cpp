@@ -11,6 +11,7 @@
 #include "cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h"
 #include "cores/VideoPlayer/VideoRenderers/RenderFactory.h"
 #include "platform/vita/BootLog.h"
+#include "platform/vita/Standstill.h"
 #include "settings/DisplaySettings.h"
 #include "utils/XTimeUtils.h"
 #include "windowing/GraphicContext.h"
@@ -85,6 +86,7 @@ bool CWinSystemVitaGLES::InitWindowSystem()
     glClearColor(0.05f, 0.05f, 0.10f, 1.0f); // primo fotogramma: prova che siamo vivi
     glClear(GL_COLOR_BUFFER_BIT);
     vglSwapBuffers(GL_FALSE);
+    vita_frame_drawn();
     vita_bootlog("vitaGL: first frame");
   }
   VIDEOPLAYER::CRendererFactory::ClearRenderer();
@@ -133,6 +135,7 @@ void CWinSystemVitaGLES::PresentRender(bool rendered, bool videoLayer)
     return;
   if (g_keepAwake)
     sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+  vita_frame_drawn(); // also when nothing on the screen has changed: the interface is alive
   if (rendered || videoLayer)
   {
     static bool first = true;

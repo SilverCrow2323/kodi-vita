@@ -8,6 +8,7 @@
 
 #include "platform/posix/filesystem/PosixDirectory.h"
 #include <psp2/io/stat.h>
+#include <psp2/rtc.h>
 
 #include "FileItem.h"
 #include "URL.h"
@@ -52,13 +53,8 @@ bool CPosixDirectory::GetDirectory(const CURL& url, CFileItemList &items)
     CFileItemPtr pItem(new CFileItem(itemLabel));
     std::string itemPath(URIUtils::AddFileToFolder(root, entry->d_name));
 
-    bool bStat = false;
-    struct stat buffer;
-
-    // Unix-based readdir implementations may return an incorrect dirent.d_ino value that
-    // is not equal to the (correct) stat() obtained one. In this case the file type
-    // could not be determined and the value of dirent.d_type is set to DT_UNKNOWN.
-    // In order to get a correct value we have to incur the cost of calling stat.
+    // The entry has the type, size and date already. A stat() of each one is slow,
+    // and at the root of ux0: they took the whole console down.
     if (SCE_S_ISDIR(entry->d_stat.st_mode))
     {
       pItem->m_bIsFolder = true;
@@ -76,16 +72,17 @@ bool CPosixDirectory::GetDirectory(const CURL& url, CFileItemList &items)
 
     if (!(m_flags & DIR_FLAG_NO_FILE_INFO))
     {
-      if (bStat || stat(pItem->GetPath().c_str(), &buffer) == 0)
+      time_t modified;
+      if (sceRtcGetTime_t(&entry->d_stat.st_mtime, &modified) >= 0)
       {
         KODI::TIME::FileTime fileTime, localTime;
-        KODI::TIME::TimeTToFileTime(buffer.st_mtime, &fileTime);
+        KODI::TIME::TimeTToFileTime(modified, &fileTime);
         KODI::TIME::FileTimeToLocalFileTime(&fileTime, &localTime);
         pItem->m_dateTime = localTime;
-
-        if (!pItem->m_bIsFolder)
-          pItem->m_dwSize = buffer.st_size;
       }
+
+      if (!pItem->m_bIsFolder)
+        pItem->m_dwSize = entry->d_stat.st_size;
     }
     items.Add(pItem);
   }
@@ -192,6 +189,10 @@ bool CPosixDirectory::Exists(const CURL& url)
 
   if (IsAliasShortcut(path, true))
     TranslateAliasShortcut(path);
+
+  // a folder is asked for without its slash, and a drive with it
+  while (path.size() > 1 && path.back() == '/' && path[path.size() - 2] != ':')
+    path.pop_back();
 
   struct stat buffer;
   if (stat(path.c_str(), &buffer) != 0)

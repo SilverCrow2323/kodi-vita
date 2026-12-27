@@ -14,6 +14,7 @@ void vita_bootlog(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void vita_kernel_objects(const char* when);
 /* Indirizzi di ritorno nella pila (solo prima di chiudere). */
 void vita_stack_trace(void);
+void vita_deep_paths_clean(void); // DeepPaths.c
 /* Memoria e oggetti del kernel in una riga sola. */
 void vita_memory_status(int frames);
 /* Thread in corso: nome del chiamante, ed elenco con il tempo di CPU usato da ognuno. */

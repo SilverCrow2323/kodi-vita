@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Moduli C di Python mancanti: pymods.sh <sorgente cpython-vita> <prefix> -> <prefix>/lib/libpymods.a
+[ -e "$1/Python/.gil" ] || { git -C "$1" apply "$(cd "$(dirname "$0")" && pwd)/patches/cpython-gil.patch"; touch "$1/Python/.gil"; } # add-ons that compute must let the others run
 set -e; S=$1; P=$2; O=$(dirname "$0")/obj/py; mkdir -p "$O"; O=$(realpath "$O"); rm -f "$O"/*.o
 F="-O2 -w -D_GNU_SOURCE -DNDEBUG -fwrapv -ffunction-sections -fdata-sections -I$P/include/python3.11 -I$P/include/python3.11/internal -I$S/Include/internal -I$P/include"
 for f in "$S"/Modules/_sqlite/*.c; do arm-vita-eabi-gcc $F -DMODULE_NAME='"sqlite3"' -DPy_BUILD_CORE_MODULE -I"$S/Modules/_sqlite" -c "$f" -o "$O/sq_$(basename "$f" .c).o"; done

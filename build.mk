@@ -19,6 +19,8 @@ define cc
 @mkdir -p $(@D); if $(1) $(COMMON) -c $< -o $@ 2> $@.err; then rm -f $@.err; else echo "ERRORE $<"; exit 1; fi
 endef
 objs: $(OBJS)
+# it comes with the precompiled header, so the .d files do not name it
+$(OBJS): compat/vita_port.h
 # header precompilati: uno per livello di ottimizzazione
 $O/pch-O2/pch.h.gch $O/pch-Os/pch.h.gch: compat/pch.h compat/vita_port.h
 	@mkdir -p $(@D); cp compat/pch.h $(@D)/pch.h; $(CXX) -std=gnu++17 $(patsubst pch%,%,$(notdir $(@D))) $(COMMON) -MF $(@D)/pch.d -x c++-header $(@D)/pch.h -o $@

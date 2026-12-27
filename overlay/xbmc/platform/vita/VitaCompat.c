@@ -78,28 +78,34 @@ void vita_updatelog(const char* fmt, ...)
 }
 
 /* Niente librerie dinamiche desktop: ogni richiesta fallisce in modo esplicito. */
-/* Unica eccezione: IPTV Simple, collegato dentro l'eseguibile. */
+/* Uniche eccezioni: IPTV Simple e InputStream Adaptive, collegati dentro l'eseguibile. */
 extern int ADDON_Create(void*);
 extern const char* ADDON_GetTypeVersion(int);
 extern const char* ADDON_GetTypeMinVersion(int);
-static const char iptvHandle;
+extern int isa_ADDON_Create(void*); /* rinominati da isa.sh */
+extern const char* isa_ADDON_GetTypeVersion(int);
+extern const char* isa_ADDON_GetTypeMinVersion(int);
+static const char iptvHandle, isaHandle;
 void* dlopen(const char* p, int f)
 {
   (void)f;
   if (p && strstr(p, "pvr.iptvsimple"))
     return (void*)&iptvHandle;
+  if (p && strstr(p, "inputstream.adaptive"))
+    return (void*)&isaHandle;
   vita_bootlog("dlopen refused: %s", p ? p : "(null)"); return NULL;
 }
 void* dlsym(void* h, const char* s)
 {
-  if (h != (void*)&iptvHandle || !s)
+  const int isa = h == (void*)&isaHandle;
+  if ((h != (void*)&iptvHandle && !isa) || !s)
     return NULL;
   if (!strcmp(s, "ADDON_Create"))
-    return (void*)ADDON_Create;
+    return isa ? (void*)isa_ADDON_Create : (void*)ADDON_Create;
   if (!strcmp(s, "ADDON_GetTypeVersion"))
-    return (void*)ADDON_GetTypeVersion;
+    return isa ? (void*)isa_ADDON_GetTypeVersion : (void*)ADDON_GetTypeVersion;
   if (!strcmp(s, "ADDON_GetTypeMinVersion"))
-    return (void*)ADDON_GetTypeMinVersion;
+    return isa ? (void*)isa_ADDON_GetTypeMinVersion : (void*)ADDON_GetTypeMinVersion;
   return NULL;
 }
 int dlclose(void* h) { (void)h; return 0; }

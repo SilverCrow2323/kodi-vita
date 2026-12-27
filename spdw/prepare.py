@@ -24,9 +24,11 @@ def main():
             state = json.load(f)
     except Exception:
         state = {}
-    base = HOME + "/addons"
     todo = []
-    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+    # the second is for add-ons with folders too deep for the first: see DeepAddons.h
+    found = [(base, name) for base in (HOME + "/addons", "ux0:kodi-addons") if os.path.isdir(base)
+             for name in sorted(os.listdir(base)) if not name.startswith(".")]
+    for base, name in found:
         try:
             st = os.stat("%s/%s/addon.xml" % (base, name))
         except OSError:
