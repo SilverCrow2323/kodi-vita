@@ -1,8 +1,12 @@
-# KODI for PS Vita (unofficial)
+<h1 align="center"><img src="docs/logo/kodi-on-vita.png" alt="Kodi on Vita (unofficial)" width="720"></h1>
 
-A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
+<p align="center"><b>Kodi 21.3 "Omega" on the PlayStation Vita.</b><br>Unofficial native port. Current version: <b>build 15</b> (experimental). <a href="https://github.com/SilverCrow2323/kodi-vita/releases">Download</a> | <a href="CHANGELOG.md">Changelog</a></p>
 
-By **SPDW Factory Lab**. Current version: **build 15** (experimental).
+## About
+
+Kodi on Vita is the real Kodi, not a lookalike: its core, its Python add-on system and its video player, compiled for the console and running as a homebrew app. Around it there is what a Vita needs: a skin made for a 5-inch screen and its buttons, a menu under SELECT to adjust speed and video, and a page that installs add-ons with one button.
+
+It was started from scratch by **SPDW Factory Lab**, with fixes by [Breezyslasher](https://github.com/Breezyslasher). It is experimental and still being made faster. It comes without films, channels or playlists: what you watch is up to you.
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -186,3 +190,7 @@ The SPDW logos in `art/src/` belong to SPDW Factory Lab.
 Thanks to [Breezyslasher](https://github.com/Breezyslasher) for a large set of fixes: add-ons with deep folders, SMB, FTP, files over 2 GB, PyCryptodome, Live TV, subtitles and faster add-ons.
 
 Built on the work of [Team Kodi](https://github.com/xbmc/xbmc), [VitaSDK](https://vitasdk.org), [vitaGL](https://github.com/Rinnegatamante/vitaGL) by Rinnegatamante, [cpython-vita](https://github.com/SonicMastr/cpython-vita) by SonicMastr, [FFmpeg](https://ffmpeg.org), [IPTV Simple Client](https://github.com/kodi-pvr/pvr.iptvsimple) and [Vita3K](https://vita3k.org).
+
+---
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/spdw-factory-dark.png"><img src="docs/logo/spdw-factory-light.png" alt="SPDW Factory" width="240"></picture></p>
