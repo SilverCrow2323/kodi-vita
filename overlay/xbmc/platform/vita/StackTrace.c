@@ -13,15 +13,11 @@
 
 extern char __executable_start[], etext[];
 
-void vita_stack_trace(void)
+void vita_stack_trace_from(void* from, void* stack_end)
 {
   const uintptr_t lo = (uintptr_t)__executable_start, hi = (uintptr_t)etext;
-  SceKernelThreadInfo t;
-  t.size = sizeof(t);
-  uint32_t* sp = (uint32_t*)((uintptr_t)__builtin_frame_address(0) & ~3u);
-  uint32_t* end = sp + 256;
-  if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &t) >= 0) /* mai oltre la fine della pila */
-    end = (uint32_t*)((uintptr_t)t.stack + t.stackSize);
+  uint32_t* sp = (uint32_t*)((uintptr_t)from & ~3u);
+  uint32_t* end = stack_end ? (uint32_t*)stack_end : sp + 256;
   if (end > sp + 1200)
     end = sp + 1200;
   char list[300];
@@ -56,4 +52,12 @@ void vita_stack_trace(void)
   }
   if (n)
     vita_bootlog("stack:%s", list);
+}
+
+void vita_stack_trace(void)
+{
+  SceKernelThreadInfo t;
+  t.size = sizeof(t);
+  const int known = sceKernelGetThreadInfo(sceKernelGetThreadId(), &t) >= 0; /* mai oltre la fine della pila */
+  vita_stack_trace_from(__builtin_frame_address(0), known ? (char*)t.stack + t.stackSize : NULL);
 }

@@ -2,7 +2,7 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 12** (experimental).
+By **SPDW Factory Lab**. Current version: **build 13** (experimental).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -20,6 +20,7 @@ By **SPDW Factory Lab**. Current version: **build 12** (experimental).
 | Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
 | Network | HTTP and HTTPS with Kodi's certificate bundle, JSON-RPC on port 9090 |
+| Network storage | SMB 2 and 3, FTP and WebDAV. Servers are not searched for: give their address in *Add network location* |
 | Vita extras | SPDW Tweaks menu, start-up updates, log and process viewers, automatic memory cleanup |
 
 ### Status
@@ -27,12 +28,12 @@ By **SPDW Factory Lab**. Current version: **build 12** (experimental).
 | Checked on | Result |
 | --- | --- |
 | Real PS Vita 1000, firmware 3.65 (build 11) | Interface, add-ons, video picture, sound and playback controls work, but it was still slow |
-| Vita3K emulator, without graphics (build 12) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | Build 12 on a real console: its speed, its boot screen and heavy videos |
+| Vita3K emulator, without graphics (build 13) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | Builds 12 and 13 on a real console: speed, boot screen, heavy videos, and SMB, FTP and files over 2 GB |
 
 ### Not available
 
-Hardware H.264 decoding, `ctypes`, PyCryptodome, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, SMB/NFS and files over 2 GB.
+Hardware H.264 decoding, `ctypes`, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, NFS and SMB 1. Python add-ons that open files themselves cannot go past 2 GB in them; Kodi can.
 
 ## Requirements
 
@@ -168,6 +169,6 @@ The port is released under **GPL-2.0-or-later**, like Kodi; see [LICENSE](LICENS
 
 The SPDW logos in `art/src/` belong to SPDW Factory Lab.
 
-Thanks to [Breezyslasher](https://github.com/Breezyslasher) for fixes to add-ons, folders and sockets.
+Thanks to [Breezyslasher](https://github.com/Breezyslasher) for a large set of fixes: add-ons with deep folders, SMB, FTP, files over 2 GB, PyCryptodome, Live TV, subtitles and faster add-ons.
 
 Built on the work of [Team Kodi](https://github.com/xbmc/xbmc), [VitaSDK](https://vitasdk.org), [vitaGL](https://github.com/Rinnegatamante/vitaGL) by Rinnegatamante, [cpython-vita](https://github.com/SonicMastr/cpython-vita) by SonicMastr, [FFmpeg](https://ffmpeg.org), [IPTV Simple Client](https://github.com/kodi-pvr/pvr.iptvsimple) and [Vita3K](https://vita3k.org).

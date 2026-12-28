@@ -1,3 +1,28 @@
+diff --git a/src/IptvSimple.cpp b/src/IptvSimple.cpp
+index e93531e..9f64537 100644
+--- a/src/IptvSimple.cpp
++++ b/src/IptvSimple.cpp
+@@ -34,6 +34,11 @@ IptvSimple::IptvSimple(const kodi::addon::IInstanceInfo& instance) : iptvsimple:
+ 
+ IptvSimple::~IptvSimple()
+ {
++  // Vita: the connection thread first. While it still loads the channels, it starts the update thread
++  // when it is done: on a client that is gone, if that one was waited for before
++  if (connectionManager)
++    connectionManager->Stop();
++
+   Logger::Log(LEVEL_DEBUG, "%s Stopping update thread...", __FUNCTION__);
+   m_running = false;
+   if (m_thread.joinable())
+@@ -45,8 +50,6 @@ IptvSimple::~IptvSimple()
+   m_providers.Clear();
+   m_epg.Clear();
+ 
+-  if (connectionManager)
+-    connectionManager->Stop();
+   delete connectionManager;
+ }
+ 
 diff --git a/src/iptvsimple/Epg.cpp b/src/iptvsimple/Epg.cpp
 index 995a175..9835b10 100644
 --- a/src/iptvsimple/Epg.cpp
@@ -151,7 +176,7 @@ index 05e2a34..9f3fb13 100644
    return true;
  }
 diff --git a/src/iptvsimple/utilities/StreamUtils.cpp b/src/iptvsimple/utilities/StreamUtils.cpp
-index 68263fe..1dc3558 100644
+index 68263fe..2dc6ff0 100644
 --- a/src/iptvsimple/utilities/StreamUtils.cpp
 +++ b/src/iptvsimple/utilities/StreamUtils.cpp
 @@ -38,6 +38,13 @@ bool SplitUrlProtocolOpts(const std::string& streamURL,
@@ -198,7 +223,7 @@ index 68263fe..1dc3558 100644
  bool StreamUtils::UseKodiInputstreams(const StreamType& streamType, std::shared_ptr<iptvsimple::InstanceSettings>& settings)
  {
    return streamType == StreamType::OTHER_TYPE || streamType == StreamType::TS || streamType == StreamType::PLUGIN ||
-+        streamType == StreamType::DASH || // Vita: inputstream.adaptive non esiste, ci pensa FFmpeg
++        streamType == StreamType::DASH || // Vita: ci pensa FFmpeg, se la lista non chiede altro
          (streamType == StreamType::HLS && !settings->UseInputstreamAdaptiveforHls());
  }
  

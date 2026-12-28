@@ -65,6 +65,51 @@ def _find_spec_vita(self, fullname, target=None):
 FileFinder.find_spec = _find_spec_vita
 
 
+# Add-ons have an interpreter each: what one has read from the card is kept for the others (SharedFiles.c), which
+# also forgets it when something changes below "addons".
+try:
+    import _vitashare as _share
+except ImportError:
+    _share = None
+
+if _share:
+    import marshal
+    import os
+    from importlib._bootstrap_external import FileLoader
+
+    _file_data = FileLoader.get_data
+    _fill_cache = FileFinder._fill_cache
+
+    def _get_data_vita(self, path):
+        if not path.endswith(".pyc") or "/addons/" not in path:
+            return _file_data(self, path)
+        data = _share.get("F" + path)
+        if data is None:
+            data = _file_data(self, path)
+            _share.put("F" + path, data)
+        return data
+
+    def _fill_cache_vita(self):
+        if "/addons/" not in self.path:
+            return _fill_cache(self)
+        try:
+            changed = os.stat(self.path).st_mtime
+        except OSError:
+            return _fill_cache(self)
+        key = "L" + self.path
+        known = _share.get(key)
+        if known is not None:
+            when, names = marshal.loads(known)
+            if when == changed:
+                self._path_cache = set(names)
+                return None
+        _fill_cache(self)
+        _share.put(key, marshal.dumps((changed, list(self._path_cache))))
+
+    FileLoader.get_data = _get_data_vita
+    FileFinder._fill_cache = _fill_cache_vita
+
+
 # The Vita gives files no number (st_ino is always 0), so that Python took any two files for the same one:
 # shutil.copyfile() over a file that exists always failed (SameFileError). Here the names decide.
 import genericpath

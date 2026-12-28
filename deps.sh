@@ -7,8 +7,10 @@ T=$(cd "$(dirname "$0")" && pwd); W=$(realpath -m "${1:-$T/work}"); P=$W/prefix;
 mkdir -p "$W"/{src,build,log,pk} "$P"/{lib,include}
 CC=arm-vita-eabi-gcc CXX=arm-vita-eabi-g++ AR=arm-vita-eabi-ar
 R=https://github.com/vitasdk/packages/releases/download/master
-for p in vitaGL vitaShaRK libmathneon SceShaccCgExt taihen zlib cpython3 curl openssl-1.1.1 freetype fribidi harfbuzz libass libjpeg-turbo libpng libxml2 xz bzip2 expat tinyxml2 libogg libvorbis zstd; do
+for p in vitaGL vitaShaRK libmathneon libsmb2 SceShaccCgExt taihen zlib cpython3 curl openssl-1.1.1 freetype fribidi harfbuzz libass libjpeg-turbo libpng libxml2 xz bzip2 expat tinyxml2 libogg libvorbis zstd; do
   [ -s "$W/pk/$p.txz" ] || curl -fsSL -o "$W/pk/$p.txz" "$R/$p.tar.xz"; tar xf "$W/pk/$p.txz" -C "$P"; done; echo "OK pacchetti VitaSDK"
+# libsmb2 has a readv and a writev of its own, as VitaCompat.c does
+arm-vita-eabi-objcopy --weaken-symbol=readv --weaken-symbol=writev "$P/lib/libsmb2.a"
 get(){ [ -d "$W/src/$3" ] || git -c advice.detachedHead=false clone -q --depth 1 -b "$2" "$1" "$W/src/$3"; }
 get https://github.com/fmtlib/fmt 9.1.0 fmt; get https://github.com/gabime/spdlog v1.12.0 spdlog
 get https://github.com/taglib/taglib v1.13.1 taglib; get https://github.com/Tencent/rapidjson master rapidjson
@@ -19,16 +21,15 @@ get https://github.com/xbmc/libdvdnav master libdvdnav; get https://github.com/x
 [ -d "$W/src/libcdio-2.1.0" ] || tar xf "$T/vendor/libcdio_2.1.0.orig.tar.bz2" -C "$W/src"
 cm(){ local n=$1 d=$2; shift 2
   { cmake -S "$W/src/$d" -B "$W/build/$n" -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$P" -DCMAKE_PREFIX_PATH="$P" "-DCMAKE_FIND_ROOT_PATH=$P;$VITASDK/arm-vita-eabi" -DBUILD_SHARED_LIBS=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "$@" && cmake --build "$W/build/$n" -j"$J" && cmake --install "$W/build/$n"; } >"$W/log/$n" 2>&1 || { echo "ERRORE $n, vedi $W/log/$n"; exit 1; }; echo "OK $n"; }
-# il pacchetto curl gia' pronto usa simboli di OpenSSL 1.0.2: va ricompilato con 1.1.1
-get https://github.com/curl/curl curl-8_17_0 curl; rm -f "$P/lib/libcurl.a"
-cm curl curl -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DENABLE_IPV6=OFF -DCURL_DISABLE_SOCKETPAIR=ON -DHAVE_FCNTL_O_NONBLOCK=OFF -DHAVE_PIPE2=OFF -DCMAKE_C_FLAGS=-DOPENSSL_NO_UI_CONSOLE -DENABLE_THREADED_RESOLVER=OFF -DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF -DCURL_CA_BUNDLE=none -DCURL_CA_PATH=none -DCURL_USE_LIBPSL=OFF -DCURL_USE_OPENSSL=ON -DCURL_ZSTD=ON -DCMAKE_REQUIRED_FLAGS=-pthread -DOPENSSL_ROOT_DIR="$P" -DOPENSSL_USE_STATIC_LIBS=ON
+"$T/curl.sh" "$W" "$P"
 cm fmt fmt -DFMT_TEST=OFF -DFMT_DOC=OFF
 cm spdlog spdlog -DCMAKE_CXX_FLAGS=-U__STRICT_ANSI__ -DSPDLOG_FMT_EXTERNAL=ON -DSPDLOG_BUILD_EXAMPLE=OFF -DSPDLOG_NO_THREAD_ID=ON
 cm taglib taglib -DBUILD_TESTING=OFF -DBUILD_BINDINGS=OFF -DBUILD_EXAMPLES=OFF
 cm pcre pcre-8.39 -DPCRE_SUPPORT_UTF=ON -DPCRE_SUPPORT_UNICODE_PROPERTIES=ON -DPCRE_BUILD_PCREGREP=OFF -DPCRE_BUILD_TESTS=OFF
 cm lzo lzo-2.10 -DENABLE_STATIC=ON -DENABLE_SHARED=OFF
-get https://github.com/SonicMastr/cpython-vita 3.11 cpython; "$T/pymods.sh" "$W/src/cpython" "$P"
+cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; get https://github.com/SonicMastr/cpython-vita 3.11 cpython; "$T/pymods.sh" "$W/src/cpython" "$P"
 get https://github.com/python-pillow/Pillow 10.4.0 pillow; "$T/pillow.sh" "$W/src/pillow" "$P"
+[ -d "$W/src/pycryptodomex" ] || { curl -fsSL -o "$W/pk/pycryptodomex.tgz" https://files.pythonhosted.org/packages/source/p/pycryptodomex/pycryptodomex-3.23.0.tar.gz; echo "71909758f010c82bc99b0abf4ea12012c98962fbf0583c2164f8b84533c2e4da  $W/pk/pycryptodomex.tgz" | sha256sum -c --quiet; tar xf "$W/pk/pycryptodomex.tgz" -C "$W/src"; mv "$W/src/pycryptodomex-3.23.0" "$W/src/pycryptodomex"; }; "$T/pycrypto.sh" "$W/src/pycryptodomex" "$P"
 get https://github.com/zeux/pugixml v1.14 pugixml; get https://github.com/kodi-pvr/pvr.iptvsimple Omega iptvsimple
 O=$W/build/small; mkdir -p "$O"; cd "$O"
 $CC -O2 -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=1 -DSQLITE_MUTEX_PTHREADS -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_WAL -DSQLITE_TEMP_STORE=3 -DSQLITE_ENABLE_COLUMN_METADATA -c "$T/vendor/sqlite/sqlite3.c"; rm -f "$P/lib/libsqlite3.a"; $AR rcs "$P/lib/libsqlite3.a" sqlite3.o; cp "$T/vendor/sqlite/sqlite3.h" "$P/include"; echo "OK sqlite"

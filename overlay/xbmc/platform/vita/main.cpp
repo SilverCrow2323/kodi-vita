@@ -125,11 +125,16 @@ int main(int argc, char* argv[])
   vita_boot_start();
   vita_boot_step(3, "Console settings");
 
-  for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple"})
+  for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple",
+                        "userdata/addon_data/script.module.inputstreamhelper"})
     sceIoMkdir((std::string("ux0:data/kodi-spdw/") + d).c_str(), 0777);
   SeedFile("app0:system/spdw/iptv-1.xml",
            "ux0:data/kodi-spdw/userdata/addon_data/pvr.iptvsimple/instance-settings-1.xml");
   SeedFile("app0:system/spdw/guisettings.xml", "ux0:data/kodi-spdw/userdata/guisettings.xml");
+
+  // InputStream Helper does not know the Vita and stops add-ons that can play: its own option turns it off
+  SeedFile("app0:system/spdw/inputstreamhelper.xml",
+           "ux0:data/kodi-spdw/userdata/addon_data/script.module.inputstreamhelper/settings.xml");
 
   VITA::LoadTweaks(); // frequenze e scelte del menu SELECT
 
@@ -162,6 +167,7 @@ int main(int argc, char* argv[])
   params->SetStandAlone(true);
   params->SetPlatformDirectories(true);
 
+  vita_deep_paths_clean();
   vita_bootlog("environment ready, entering XBMC_Run");
   CAppEnvironment::SetUp(params);
   const int status = XBMC_Run(true);
