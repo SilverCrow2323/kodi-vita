@@ -1,0 +1,28 @@
+name: Something does not work
+description: A problem with Kodi on Vita
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please make a report first: in Kodi press **SELECT**, *Help*, *Save a problem report*. It writes `ux0:data/kodi-spdw/report.txt`.
+        If Kodi does not open, hold **L** while it starts, and make the report then.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: Console and firmware
+      placeholder: PS Vita 1000, 3.65 Enso
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: report.txt
+      description: Addresses, names of files and passwords are taken out, but read it before you attach it. This page is public.
+    validations:
+      required: true

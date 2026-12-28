@@ -37,6 +37,8 @@
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/net/netctl.h>
 
+extern "C" int vita_safe_start; // main.cpp
+
 using namespace ADDON;
 
 namespace
@@ -295,7 +297,7 @@ void Wait(Progress& p, F finished)
 void VITA::StartupUpdate()
 {
   VITA::ApplyUpdateMode();
-  if (!IsDue())
+  if (vita_safe_start || !IsDue())
     return;
   // il registro tiene solo gli ultimi avvii
   SceIoStat st;

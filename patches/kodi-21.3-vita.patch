@@ -252,6 +252,35 @@ index 6744807..2c96f8a 100644
    /**
     * Wait for any pending/in-progress updates to complete.
     */
+diff --git a/xbmc/addons/Service.cpp b/xbmc/addons/Service.cpp
+index e9b6b40..d8f45a7 100644
+--- a/xbmc/addons/Service.cpp
++++ b/xbmc/addons/Service.cpp
+@@ -7,6 +7,10 @@
+  */
+ #include "Service.h"
+ 
++#if defined(TARGET_VITA)
++extern "C" int vita_safe_start; // main.cpp
++#endif
++
+ #include "addons/AddonManager.h"
+ #include "addons/addoninfo/AddonType.h"
+ #include "interfaces/generic/ScriptInvocationManager.h"
+@@ -77,6 +81,13 @@ void CServiceAddonManager::Start(const std::string& addonId)
+ 
+ void CServiceAddonManager::Start(const AddonPtr& addon)
+ {
++#if defined(TARGET_VITA)
++  if (vita_safe_start && m_addonMgr.CanUninstall(addon)) // the ones that the user installed
++  {
++    CLog::Log(LOGINFO, "Safe start: {} does not run", addon->ID());
++    return;
++  }
++#endif
+   std::unique_lock<CCriticalSection> lock(m_criticalSection);
+   if (m_services.find(addon->ID()) != m_services.end())
+   {
 diff --git a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
 index 95ecac1..38a24ab 100644
 --- a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
@@ -1569,10 +1598,32 @@ index a6de8fb..cde5766 100644
  
  #ifdef TARGET_WINDOWS_DESKTOP
 diff --git a/xbmc/pvr/PVRManager.cpp b/xbmc/pvr/PVRManager.cpp
-index 47bc3a4..3ddef16 100644
+index 47bc3a4..1952d0e 100644
 --- a/xbmc/pvr/PVRManager.cpp
 +++ b/xbmc/pvr/PVRManager.cpp
-@@ -530,6 +530,10 @@ void CPVRManager::Process()
+@@ -51,6 +51,10 @@
+ #include <utility>
+ #include <vector>
+ 
++#if defined(TARGET_VITA)
++extern "C" int vita_safe_start; // main.cpp
++#endif
++
+ using namespace PVR;
+ using namespace std::chrono_literals;
+ 
+@@ -361,6 +365,10 @@ void CPVRManager::ResetProperties()
+ 
+ void CPVRManager::Init()
+ {
++#if defined(TARGET_VITA)
++  if (vita_safe_start)
++    return;
++#endif
+   // initial check for enabled addons
+   // if at least one pvr addon is enabled, PVRManager start up
+   CServiceBroker::GetJobManager()->Submit([this] {
+@@ -530,6 +538,10 @@ void CPVRManager::Process()
      // In case any new client connected, load from db and fetch data update from new client(s)
      UpdateComponents(ManagerState::STATE_STARTED);
  

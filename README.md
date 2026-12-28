@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/logo/kodi-on-vita.png" alt="Kodi on Vita (unofficial)" width="720"></h1>
 
-<p align="center"><b>Kodi 21.3 "Omega" on the PlayStation Vita.</b><br>Unofficial native port. Current version: <b>build 15</b> (experimental). <a href="https://github.com/SilverCrow2323/kodi-vita/releases">Download</a> | <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><b>Kodi 21.3 "Omega" on the PlayStation Vita.</b><br>Unofficial native port. Current version: <b>build 16</b> (experimental). <a href="https://github.com/SilverCrow2323/kodi-vita/releases">Download</a> | <a href="CHANGELOG.md">Changelog</a></p>
 
 ## About
 
@@ -25,7 +25,7 @@ It was started from scratch by **SPDW Factory Lab**, with fixes by [Breezyslashe
 | --- | --- |
 | Interface | The SPDW skin, made for this screen and these buttons, in three styles (SPDW, Cinema, Arctic), and Estuary. Others can be installed |
 | Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat` and Pillow; repositories and zip installs |
-| Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
+| Video | H.264 up to 720p on the video chip of the console, everything else with FFmpeg 6.0.1; HLS (including AES-128) and unencrypted DASH |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
 | Network | HTTP and HTTPS with Kodi's certificate bundle, JSON-RPC on port 9090 |
 | Network storage | SMB 2 and 3, FTP and WebDAV. Servers are not searched for: give their address in *Add network location* |
@@ -36,12 +36,12 @@ It was started from scratch by **SPDW Factory Lab**, with fixes by [Breezyslashe
 | Checked on | Result |
 | --- | --- |
 | Real PS Vita 1000, firmware 3.65 (build 11) | Interface, add-ons, video picture, sound and playback controls work, but it was still slow |
-| Vita3K emulator, without graphics (build 15) | Start-up, playback, live streams, changing look, and installing, opening and removing add-ons from *Extras* run without crashes |
-| **Not confirmed yet** | Builds 12 to 15 on a real console: installation time, speed, boot screen, the new skin, YouTube, RaiPlay and Arte, heavy videos, and SMB, FTP and files over 2 GB |
+| Vita3K emulator, without graphics (build 16) | Start-up, the video chip (its pictures are identical to those of FFmpeg), live streams, changing look, installing and removing add-ons, safe start and the problem report |
+| **Not confirmed yet** | Builds 12 to 16 on a real console: **the video chip**, installation time, speed, boot screen, the new skin, YouTube, RaiPlay and Arte, heavy videos, and SMB, FTP and files over 2 GB |
 
 ### Not available
 
-Hardware H.264 decoding, `ctypes`, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, NFS and SMB 1. Python add-ons that open files themselves cannot go past 2 GB in them; Kodi can.
+`ctypes`, `inputstream.adaptive` (so no DRM streams), DVD, UPnP, the web server, NFS and SMB 1. Python add-ons that open files themselves cannot go past 2 GB in them; Kodi can.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ Hardware H.264 decoding, `ctypes`, `inputstream.adaptive` (so no DRM streams), D
 ## Installation
 
 1. Download the `.vpk` from [Releases](https://github.com/SilverCrow2323/kodi-vita/releases), copy it to the Vita and install it with VitaShell. You can also [build it yourself](#building).
-2. Start **Kodi SPDW** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
+2. Start **Kodi on Vita** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
 
 What changed in each build is in the [changelog](CHANGELOG.md).
 
@@ -90,7 +90,8 @@ A native window that works with every skin and over a playing video. It shows CP
 | --- | --- |
 | Console speed | **444 MHz**, 333 MHz, 222 MHz |
 | Maximum stream quality | 240p, 360p, **480p**, 544p |
-| Video decoding | Best quality, **Fast**, Fastest |
+| Video chip | Off, **On**. H.264 up to 720p. If the chip cannot do a video, the processor does it |
+| Video decoding | (Without the chip) Best quality, **Fast**, Fastest |
 | Video output | **Automatic**, GPU, Compatible |
 | Artwork size | Small, **Normal** |
 | Light interface | Off, **On** |
@@ -100,12 +101,17 @@ A native window that works with every skin and over a playing video. It shows CP
 
 If you hear a video but see no picture, set **Video output** to **Compatible**. It is slower, and it also works while a video is playing.
 
-The menu can also free memory, stop running add-ons, go back to the recommended settings, and open:
+**Help** has what to do when something is wrong:
 
-- **View logs**: this session, the previous one, start-up, updates and errors.
-- **Running processes**: CPU use of each thread, measured only while the window is open.
+- **Save a problem report**: one file, `ux0:data/kodi-spdw/report.txt`, to attach to an [issue](https://github.com/SilverCrow2323/kodi-vita/issues/new/choose). Addresses, names of files and passwords are taken out, but read it before you share it.
+- **Safe start**: see below.
+- Stop add-ons that are stuck, view the logs, and see what is using the CPU.
 
 Skins and keymaps can open it with the built-in command `VitaTweaks`.
+
+### If Kodi does not open
+
+Hold **L** while it starts. Kodi opens with its own skin, and without the add-ons that run by themselves and the TV channels. Nothing is deleted: remove what gives problems and start again. It also happens by itself after two starts that did not finish.
 
 ### Start-up updates
 
@@ -113,6 +119,7 @@ Before Kodi opens, a progress screen checks the repositories, updates add-ons an
 
 ### If playback stutters
 
+1. In SELECT, *Video and speed*, see if *Video chip* says "in use". If it says "not for the last video", the processor is doing the work.
 1. Set *Maximum stream quality* to 360p and *Video decoding* to Fastest, then start the video again.
 2. Turn off *Live TV* if you do not use it.
 3. Keep other plugins out of Kodi: in taiHEN's `config.txt`, add a line `*!SPDWKODI1` **above** the `*ALL` section. Plugins under `*KERNEL` are not affected. Back up the file first.

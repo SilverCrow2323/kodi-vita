@@ -1,7 +1,18 @@
 # Changelog
 
 Every build installs over the one before it. Settings, favourites and add-ons stay in `ux0:data/kodi-spdw/`.
-Builds 12 to 15 were tested in the Vita3K emulator, without graphics. They are not confirmed on a real console yet.
+Builds 12 to 16 were tested in the Vita3K emulator, without graphics. They are not confirmed on a real console yet.
+
+## Build 16 (2026-12-28)
+
+- **H.264 videos are decoded by the video chip** of the console, up to 720p, instead of the processor. If the chip cannot do a video, or fails, playback goes on with the processor. Turn it off in SELECT, *Video and speed*.
+- **Safe start**: hold L while Kodi starts, and it opens without the skin, services and TV that you added. It also happens by itself after two starts that did not finish.
+- **Problem report**: SELECT, *Help* writes one file to send, without addresses, names of files and passwords.
+- The SELECT menu has 8 entries instead of 17: the others are in *Video and speed* and *Help*.
+- *Extras* says which add-ons were not seen playing on a Vita yet.
+- The app is called Kodi on Vita on the console, too. It installs over Kodi SPDW.
+
+Not confirmed: the video chip on a real console. It was only tried in the emulator.
 
 ## Build 15 (2026-12-28)
 

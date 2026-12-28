@@ -57,7 +57,7 @@ int glCompileShader(void){return 0;}
 int glAttachShader(void){return 0;}
 int vglWaitVblankStart(void){return 0;}
 int vglUseTripleBuffering(void){return 0;}
-void av_force_cpu_flags(int);int vglInitExtended(int a){av_force_cpu_flags(0);return 1;}
+void av_force_cpu_flags(int);int vglInitWithCustomThreshold(int a){av_force_cpu_flags(0);return 1;}
 int glUniformMatrix3fv(void){return 0;}
 int glUniform3f(void){return 0;}
 int glReadPixels(void){return 0;}

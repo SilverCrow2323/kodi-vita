@@ -97,6 +97,16 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - SELECT together with another button is ignored, so it does not clash with PSVshell.
 - `art.py` creates the start-up and LiveArea pictures from the Kodi source. It strips the hinting from NotoSans, which recent FreeType versions render badly.
 
+## Video chip
+
+`VideoCodecVita.cpp` is a normal Kodi codec around SceVideodec. The decoder writes planar YUV 4:2:0 into contiguous, uncached memory, and `sceDmacMemcpy` moves it into Kodi's own buffers, so the renderer does not change.
+
+- It holds an FFmpeg codec for whatever the chip refuses or fails on, and hands over the packets since the start if no picture came out yet.
+- `GetAllowedReferences()` must stay 0. With 2, the renderer had too few buffers and playback stopped after four pictures.
+- `WinSystemVitaGLES.cpp` keeps 20 MB of contiguous memory out of vitaGL's pools.
+- `hwvideo.try` exists from the start of the decoder to the 25th picture. If it is there at the next start, the console stopped in between, and the chip stays off.
+- Baseline, Main and High, 8 bit, progressive. Interlaced video goes to FFmpeg, which can deinterlace.
+
 ## Skin
 
 `spdw/skin.py` makes `skin.spdw` when packaging: Estuary for the secondary windows, and `skin/` for the home screens, lists, TV channels, bars and colours. The three styles are three colour files, and `Home.xml` includes only the one in use. To look at it on a PC, run `python3 spdw/skin.py <kodi> <folder> -` and use the folder as a skin in desktop Kodi (for Kodi 20, lower `xbmc.gui` to 5.16.0).

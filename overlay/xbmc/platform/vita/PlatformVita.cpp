@@ -8,6 +8,7 @@
 #include "AESinkVita.h"
 #include "BootLog.h"
 #include "ServicesVita.h"
+#include "VideoCodecVita.h"
 #include "windowing/vita/WinSystemVitaGLES.h"
 
 #include <cstdlib>
@@ -26,6 +27,7 @@ bool CPlatformVita::InitStageOne()
   VITA::RegisterServices();
   CWinSystemVitaGLES::Register();
   CAESinkVita::Register();
+  CVideoCodecVita::Register();
   vita_bootlog("platform: graphics and audio registered");
   return true;
 }

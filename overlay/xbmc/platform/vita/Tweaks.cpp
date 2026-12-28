@@ -7,6 +7,7 @@
 #include "BootLog.h"
 #include "BootScreen.h"
 #include "Extras.h"
+#include "Report.h"
 #include "FileItem.h"
 #include "GUILargeTextureManager.h"
 #include "ServiceBroker.h"
@@ -41,12 +42,15 @@
 #include <vector>
 
 #include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
 
 extern "C"
 {
 extern int vita_video_output, vita_video_used, vita_video_skips;
+extern int vita_safe_start;
+extern int vita_hw_video, vita_hw_state;
 extern int vita_max_pixels, vita_max_bandwidth, vita_skip_loop_filter, vita_image_side;
 extern int _newlib_heap_size_user;
 }
@@ -57,11 +61,13 @@ namespace
 {
 constexpr const char* INI = "ux0:data/kodi-spdw/tweaks.ini";
 constexpr const char* IPTV = "pvr.iptvsimple";
+constexpr const char* STARTING = "ux0:data/kodi-spdw/starting.txt"; // main.cpp
 
 enum Id
 {
   CPU,
   QUALITY,
+  HARDWARE,
   DECODE,
   VIDEO,
   IMAGES,
@@ -91,6 +97,7 @@ struct Tweak
 Tweak tweaks[SAVED_COUNT] = {
     {"cpu", "Console speed", {"Full (444 MHz)", "Balanced (333 MHz)", "Battery saver (222 MHz)"}, 0, 0},
     {"quality", "Maximum stream quality", {"240p", "360p", "480p", "544p"}, 2, 2},
+    {"hwvideo", "Video chip", {"Off", "On"}, 1, 1},
     {"decode", "Video decoding", {"Best quality", "Fast", "Fastest"}, 1, 1},
     {"video", "Video output", {"Automatic", "GPU", "Compatible"}, 0, 0},
     {"images", "Artwork size", {"Small", "Normal"}, 1, 1},
@@ -113,6 +120,7 @@ constexpr const char* SECTION_SETTINGS[SAVED_COUNT - FIRST_SECTION][2] = {
     {"HomeMenuNoPicturesButton", "PicturesSectionHide"}, {"HomeMenuNoRadioButton", nullptr},
     {"HomeMenuNoGamesButton", nullptr}, {"HomeMenuNoWeatherButton", nullptr}};
 
+bool safeNext = false; // asked in the menu
 std::atomic<bool> applyInterface{false};
 std::atomic<bool> applyUpdates{false};
 std::atomic<int> fps{0};
@@ -139,6 +147,9 @@ void Apply(int id)
       vita_max_bandwidth = rate[v];
       break;
     }
+    case HARDWARE:
+      vita_hw_video = v;
+      break;
     case DECODE:
     {
       static constexpr int skip[] = {0, 8, 48}; // AVDISCARD_DEFAULT, NONREF, ALL
@@ -271,7 +282,9 @@ public:
     MAIN,
     HOME,
     LOOKS,
-    ADDONS
+    ADDONS,
+    VIDEO_PAGE,
+    HELP
   };
 
   void OpenPage(Page page)
@@ -300,6 +313,23 @@ public:
     m_rows.clear();
     if (m_page != MAIN)
       Row("reset", BACK, "Back", "Returns to the main menu.");
+    if (m_page == VIDEO_PAGE)
+    {
+      for (const int id : {QUALITY, HARDWARE, DECODE, VIDEO, CPU, IMAGES, LIGHT_UI})
+        Tune(id);
+      Row("reset", RESET, "Recommended settings", "Goes back to the settings chosen for the PS Vita.");
+      return;
+    }
+    if (m_page == HELP)
+    {
+      Row("updates", REPORT, "Save a problem report", "One file to send: ux0:data/kodi-spdw/report.txt. Addresses and passwords are taken out.");
+      Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
+      Row("reset", SAFE_START, "Safe start next time", "Opens without your add-ons and skin. Or hold L while Kodi starts.");
+      Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Kodi.");
+      Row("free", LOGS, "View logs", "This session, start-up, updates and errors.");
+      Row("cpu", PROCESSES, "Running processes", "What is using the CPU right now.");
+      return;
+    }
     if (m_page == LOOKS)
     {
       m_looks = {{"skin.spdw", "SKINDEFAULT", "SPDW"}, {"skin.spdw", "Cinema", "Cinema"}, {"skin.spdw", "Arctic", "Arctic"}};
@@ -335,25 +365,13 @@ public:
     }
     Row("addons", EXTRAS, "Extras", "Pluto TV, YouTube, TV lists, skins: installs them from the sites of their authors.");
     Row("images", LOOK, "Look", "SPDW, Cinema or Arctic, and the other skins.");
-    static constexpr const char* help[FIRST_SECTION] = {
-        "Full is the smoothest. Lower speeds save battery.",
-        "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
-        "Faster decoding skips some smoothing of the picture. Applies to the next video.",
-        "Compatible uses the CPU: choose it if you hear a video but cannot see it.",
-        "Small artwork needs less memory with add-ons full of posters.",
-        "Removes sliding animations and big backdrops in the Kodi skin.",
-        "At start: add-ons update before Kodi opens, then nothing runs in background."};
-    for (int i = 0; i < FIRST_SECTION; i++)
-      Row(tweaks[i].key, i, tweaks[i].label, help[i]);
+    Row("images", SECTIONS, "Home sections", "Hide what you do not use: music, pictures, games and more.");
     if (CServiceBroker::GetAddonMgr().IsAddonInstalled(IPTV))
       Row("tv", LIVE_TV, "Live TV", "Off frees the memory of the channel list and guide.");
-    Row("images", SECTIONS, "Home sections", "Hide what you do not use: music, pictures, games and more.");
-    Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Kodi.");
+    Row("video", TO_VIDEO, "Video and speed", "Quality, decoding, console speed, artwork.");
+    Tune(UPDATES);
     Row("free", FREE, "Free memory now", "Drops artwork that is not on screen. Also happens by itself when memory is low.");
-    Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
-    Row("cpu", PROCESSES, "Running processes", "What is using the CPU right now.");
-    Row("free", LOGS, "View logs", "This session, start-up, updates and errors.");
-    Row("reset", RESET, "Recommended settings", "Goes back to the settings chosen for the PS Vita.");
+    Row("reset", TO_HELP, "Help", "Something is wrong? Problem report, logs, stuck add-ons.");
     SetSelected(std::min(m_last, m_vecList->Size() - 1));
     SetProperty("build", "Kodi 21.3  |  build " SPDW_BUILD);
   }
@@ -407,6 +425,10 @@ private:
     LOOK,
     TV_LIST,
     BROWSE,
+    TO_VIDEO,
+    TO_HELP,
+    REPORT,
+    SAFE_START,
     RESET,
     FULLSCREEN,
     STOP_VIDEO,
@@ -415,6 +437,20 @@ private:
   };
 
   static bool HasChoice(int row) { return row <= UPDATE_NEXT; }
+
+  void Tune(int id)
+  {
+    static constexpr const char* help[FIRST_SECTION] = {
+        "Full is the smoothest. Lower speeds save battery.",
+        "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
+        "Decodes H.264 with the video chip of the console. Turn it off if a video looks wrong.",
+        "For videos that the chip cannot do. Faster skips some smoothing of the picture.",
+        "Compatible uses the CPU: choose it if you hear a video but cannot see it.",
+        "Small artwork needs less memory with add-ons full of posters.",
+        "Removes sliding animations and big backdrops in the Kodi skin.",
+        "At start: add-ons update before Kodi opens, then nothing runs in background."};
+    Row(tweaks[id].key, id, tweaks[id].label, help[id]);
+  }
 
   void Row(const char* icon, int id, const char* label, const char* help)
   {
@@ -457,6 +493,8 @@ private:
       return VITA::TvList().empty() ? "None" : "In use";
     if (row == VIDEO && tweaks[VIDEO].value == 0 && vita_video_used)
       return vita_video_used == 1 ? "Automatic (GPU)" : "Automatic (Compatible)";
+    if (row == HARDWARE && tweaks[row].value && vita_hw_state)
+      return vita_hw_state == 1 ? "On (in use)" : "On (not for the last video)";
     if (row == DECODE && vita_video_skips > 0)
       return StringUtils::Format("{} ({} jumps)", tweaks[row].options[tweaks[row].value], vita_video_skips);
     if (row == SECTIONS)
@@ -474,6 +512,10 @@ private:
       return StringUtils::Format("{} MB freed", m_freed);
     if (row == STOP_ADDONS && m_stopped)
       return busy ? "..." : "Done";
+    if (row == REPORT)
+      return m_report == 1 ? "Saved: report.txt" : m_report == 2 ? "Not possible" : "";
+    if (row == SAFE_START)
+      return safeNext ? "Yes" : vita_safe_start ? "On now" : "No";
     if (row == RESET && IsDefault())
       return "In use";
     return "";
@@ -539,9 +581,22 @@ private:
       Builtin("ActivateWindow(AddonBrowser,addons://repos/,return)");
       return;
     }
-    else if (row == SECTIONS || row == BACK || row == EXTRAS || row == LOOK)
+    else if (row == REPORT)
+      m_report = VITA::SaveReport() ? 1 : 2;
+    else if (row == SAFE_START)
     {
-      OpenPage(row == SECTIONS ? HOME : row == LOOK ? LOOKS : row == EXTRAS ? ADDONS : MAIN);
+      safeNext = !safeNext;
+      sceIoRemove(STARTING);
+      if (safeNext)
+        if (FILE* f = fopen(STARTING, "w"))
+        {
+          fputs("2\n", f);
+          fclose(f);
+        }
+    }
+    else if (row == SECTIONS || row == BACK || row == EXTRAS || row == LOOK || row == TO_VIDEO || row == TO_HELP)
+    {
+      OpenPage(row == TO_VIDEO ? VIDEO_PAGE : row == TO_HELP ? HELP : row == SECTIONS ? HOME : row == LOOK ? LOOKS : row == EXTRAS ? ADDONS : MAIN);
       return;
     }
     else if (row == PROCESSES || row == LOGS)
@@ -587,6 +642,8 @@ private:
   int m_freed = -1;
   bool m_stopped = false;
   bool m_updateNext = false;
+
+  int m_report = 0;
 };
 
 CTweaksDialog* Dialog()
@@ -615,6 +672,15 @@ void VITA::LoadTweaks()
   }
   else
     Save();
+  constexpr const char* CHIP = "ux0:data/kodi-spdw/hwvideo.try";
+  SceIoStat st;
+  if (sceIoGetstat(CHIP, &st) >= 0)
+  {
+    vita_bootlog("video chip: the last time Kodi stopped while starting it, so it is off now (SELECT, Video chip)");
+    sceIoRemove(CHIP);
+    tweaks[HARDWARE].value = 0;
+    Save();
+  }
   for (int i = 0; i < SAVED_COUNT; i++)
     Apply(i);
   vita_bootlog("tweaks: cpu %d, quality %d, decode %d, images %d, light interface %d, updates %d", tweaks[CPU].value,
@@ -687,6 +753,15 @@ void VITA::TweaksTick()
   InfoTick();
   if (applyUpdates)
     ApplyUpdateMode();
+  static int seconds; // of a working interface
+  if (seconds >= 0 && ++seconds >= 15)
+  {
+    seconds = -1;
+    if (!safeNext)
+      sceIoRemove(STARTING);
+    if (vita_safe_start)
+      Builtin("Notification(Safe start,Your add-ons and TV wait until the next start,12000)");
+  }
   static int drawn;
   if (drawn >= 0 && ++drawn >= 60) // Kodi draws by itself now
     drawn = vita_boot_free() ? -1 : 0;

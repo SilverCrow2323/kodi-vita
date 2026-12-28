@@ -283,53 +283,84 @@ void VITA::SetLook(const std::string& skin, const std::string& colors)
   CServiceBroker::GetAppComponents().GetComponent<CApplicationSkinHandling>()->SwitchSkin(skin, colors);
 }
 
+namespace
+{
+constexpr const char* SETTINGS = "ux0:data/kodi-spdw/userdata/guisettings.xml";
+
+/* Where a setting starts and ends in the text. */
+bool FindSetting(const std::string& text, const char* id, size_t& a, size_t& b)
+{
+  a = text.find(std::string("<setting id=\"") + id + "\"");
+  if (a == std::string::npos)
+    return false;
+  const size_t close = text.find('>', a);
+  if (close == std::string::npos)
+    return false;
+  if (text[close - 1] == '/')
+    b = close + 1;
+  else
+  {
+    b = text.find("</setting>", close);
+    if (b == std::string::npos)
+      return false;
+    b += 10;
+  }
+  return true;
+}
+
+std::string SkinInUse(const std::string& text)
+{
+  size_t a, b;
+  if (FindSetting(text, "lookandfeel.skin", a, b))
+    if (const size_t open = text.find('>', a) + 1; open < b && text[open - 2] != '/')
+      return text.substr(open, text.rfind("</", b) - open);
+  return "skin.estuary";
+}
+
+bool WriteLook(std::string text)
+{
+  size_t a, b;
+  for (const char* id : {"lookandfeel.skincolors", "lookandfeel.skintheme", "lookandfeel.font", "lookandfeel.skin"})
+    if (FindSetting(text, id, a, b))
+      text.erase(a, b - a);
+  const size_t end = text.rfind("</settings>");
+  if (end == std::string::npos)
+    return false;
+  text.insert(end, "    <setting id=\"lookandfeel.skin\">skin.spdw</setting>\n");
+  const std::string part = std::string(SETTINGS) + ".new";
+  FILE* f = fopen(part.c_str(), "wb");
+  const bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
+  if (!f || fclose(f) != 0 || !ok)
+    return false;
+  remove(SETTINGS);
+  return rename(part.c_str(), SETTINGS) == 0;
+}
+} // namespace
+
+void VITA::SafeLook()
+{
+  std::string text;
+  if (!ReadFile(SETTINGS, text))
+    return;
+  const std::string now = SkinInUse(text);
+  if (now != "skin.spdw" && now != "skin.estuary" && WriteLook(text))
+    vita_bootlog("safe start: the skin was %s", now.c_str());
+}
+
 void VITA::PrepareLook()
 {
   constexpr const char* DONE = "ux0:data/kodi-spdw/userdata/look.txt";
-  constexpr const char* SETTINGS = "ux0:data/kodi-spdw/userdata/guisettings.xml";
   SceIoStat st;
   if (sceIoGetstat(DONE, &st) >= 0)
     return;
   std::string text;
   if (!ReadFile(SETTINGS, text))
     return;
-  const auto find = [&](const char* id, size_t& a, size_t& b) // from the start to the end of a setting
-  {
-    a = text.find(std::string("<setting id=\"") + id + "\"");
-    if (a == std::string::npos)
-      return false;
-    const size_t close = text.find('>', a);
-    b = close == std::string::npos ? close : text[close - 1] == '/' ? close + 1 : text.find("</setting>", close);
-    if (b == std::string::npos)
-      return false;
-    b += text[close - 1] == '/' ? 0 : 10;
-    return true;
-  };
-  size_t a, b;
-  std::string now = "skin.estuary";
-  if (find("lookandfeel.skin", a, b))
-    if (const size_t open = text.find('>', a) + 1; open < b && text[open - 2] != '/')
-      now = text.substr(open, text.rfind("</", b) - open);
+  const std::string now = SkinInUse(text);
   // a skin that the user installed stays; those that were in the package before are now in Extras
   const bool mine = now != "skin.estuary" && sceIoGetstat((std::string(DATA) + "/addons/" + now).c_str(), &st) >= 0;
-  if (!mine)
-  {
-    for (const char* id : {"lookandfeel.skincolors", "lookandfeel.skintheme", "lookandfeel.font", "lookandfeel.skin"})
-      if (find(id, a, b))
-        text.erase(a, b - a);
-    const size_t end = text.rfind("</settings>");
-    if (end == std::string::npos)
-      return;
-    text.insert(end, "    <setting id=\"lookandfeel.skin\">skin.spdw</setting>\n");
-    const std::string part = std::string(SETTINGS) + ".new";
-    FILE* f = fopen(part.c_str(), "wb");
-    const bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
-    if (!f || fclose(f) != 0 || !ok)
-      return;
-    remove(SETTINGS);
-    if (rename(part.c_str(), SETTINGS) != 0)
-      return;
-  }
+  if (!mine && !WriteLook(text))
+    return;
   if (FILE* f = fopen(DONE, "w"))
   {
     fprintf(f, "Was %s. Change it in the SELECT menu, Look.\n", now.c_str());

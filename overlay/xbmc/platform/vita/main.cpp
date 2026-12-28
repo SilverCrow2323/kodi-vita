@@ -22,6 +22,7 @@
 #include <memory>
 
 #include <psp2/apputil.h>
+#include <psp2/ctrl.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
@@ -35,6 +36,7 @@ extern "C"
 {
 /* std::thread usa la pila predefinita: quella di serie e' troppo piccola per Kodi, Python e FFmpeg */
 unsigned int _pthread_stack_default_user = 768 * 1024;
+int vita_safe_start = 0;
 int _newlib_heap_size_user = 224 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 unsigned int sceLibcHeapSize = 8 * 1024 * 1024;
@@ -93,6 +95,31 @@ void SeedFile(const char* from, const char* to)
     fclose(out);
   vita_bootlog("default settings: %s %s", to, out ? "ok" : "NOT created");
 }
+
+/* STARTING is removed once the interface has been running for a while (Tweaks.cpp). Two starts in a row that did not
+ * get there, or L held down, and Kodi opens with nothing of what was installed on top of it. */
+constexpr const char* STARTING = "ux0:data/kodi-spdw/starting.txt";
+bool SafeStart()
+{
+  int before = 0;
+  if (FILE* f = fopen(STARTING, "r"))
+  {
+    if (fscanf(f, "%d", &before) != 1)
+      before = 1;
+    fclose(f);
+  }
+  SceCtrlData pad{};
+  const bool held = sceCtrlPeekBufferPositive(0, &pad, 1) >= 0 && (pad.buttons & SCE_CTRL_LTRIGGER);
+  vita_safe_start = held || before >= 2;
+  if (vita_safe_start)
+    vita_bootlog("SAFE START: %s", held ? "L was held down" : "the last two starts did not finish");
+  if (FILE* f = fopen(STARTING, "w"))
+  {
+    fprintf(f, "%d\n", vita_safe_start ? 0 : before + 1);
+    fclose(f);
+  }
+  return vita_safe_start;
+}
 } // namespace
 
 int main(int argc, char* argv[])
@@ -140,6 +167,8 @@ int main(int argc, char* argv[])
   SeedFile("app0:system/spdw/inputstreamhelper.xml",
            "ux0:data/kodi-spdw/userdata/addon_data/script.module.inputstreamhelper/settings.xml");
 
+  if (SafeStart())
+    VITA::SafeLook();
   VITA::LoadTweaks(); // frequenze e scelte del menu SELECT
 
   vita_boot_step(8, "Network");
@@ -186,6 +215,7 @@ int main(int argc, char* argv[])
     vita_error_screen(shacc ? "Kodi could not start: the reason is in the lines below."
                             : "MISSING ur0:data/libshacccg.suprx: install it with ShaRKBR33D and start Kodi again.");
   }
+  sceIoRemove(STARTING);
   sceKernelExitProcess(status);
   return status;
 }

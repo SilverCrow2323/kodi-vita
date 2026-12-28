@@ -31,6 +31,7 @@ namespace
 constexpr int WIDTH = 960;
 constexpr int HEIGHT = 544;
 constexpr float REFRESH = 59.94f;
+constexpr int VIDEO_CHIP = 20 * 1024 * 1024; // memory in one piece for VideoCodecVita.cpp
 constexpr int RAM_THRESHOLD = 44 * 1024 * 1024; // RAM utente da lasciare fuori dai pool di vitaGL
 std::atomic<bool> g_keepAwake{false};
 
@@ -78,7 +79,7 @@ bool CWinSystemVitaGLES::InitWindowSystem()
     vita_bootlog("vitaGL: init");
     vglUseTripleBuffering(GL_FALSE);
     vita_bootlog("libshacccg.suprx: %lld bytes", static_cast<long long>(st.st_size));
-    const bool ok = vglInitExtended(0, WIDTH, HEIGHT, RAM_THRESHOLD, SCE_GXM_MULTISAMPLE_NONE);
+    const bool ok = vglInitWithCustomThreshold(0, WIDTH, HEIGHT, RAM_THRESHOLD, 0, VIDEO_CHIP, 0, SCE_GXM_MULTISAMPLE_NONE);
     vita_bootlog("vitaGL: result %d", ok);
     m_glReady = true;
     const auto* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
