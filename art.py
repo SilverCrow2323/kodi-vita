@@ -36,8 +36,12 @@ def sfondo(w,h):
     a=l[...,None]**1.5*np.array([14,89,126])*.75+np.array([3,8,11]);a+=np.random.default_rng(1).uniform(-1,1,(h,w,1))
     return Image.fromarray(a.clip(0,255).astype('uint8'))
 def scheda(w,h,lato,y,titolo,sotto):
-    i=sfondo(w,h);s=simbolo(lato);i.paste(s,((w-lato)//2,y),s);d=ImageDraw.Draw(i)
-    d.text((w/2,y+lato+34),titolo,font=f(38),fill=WHITE,anchor='mm');d.text((w/2,y+lato+74),sotto,font=f(19),fill=(122,202,254),anchor='mm')
+    i=sfondo(w,h);d=ImageDraw.Draw(i)
+    if PUBBLICA:  # il titolo del progetto, che non e' il marchio di Kodi
+        s=logo('kodi-on-vita.png',w*7//10);i.paste(s,((w-s.width)//2,y+50),s)
+    else:
+        s=simbolo(lato);i.paste(s,((w-lato)//2,y),s);d.text((w/2,y+lato+34),titolo,font=f(38),fill=WHITE,anchor='mm')
+    d.text((w/2,y+lato+74),sotto,font=f(19),fill=(122,202,254),anchor='mm')
     d.rectangle((0,h-42,w,h),fill=BLUE);d.text((22,h-21),'SPDW Factory Lab',font=f(18),fill='white',anchor='lm');d.text((w-22,h-21),B,font=f(18),fill='white',anchor='rm')
     return i
 q=lambda i,o:i.quantize(256,dither=Image.Dither.FLOYDSTEINBERG).save('art/'+o)
