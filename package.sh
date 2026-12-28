@@ -60,9 +60,10 @@ if [ -z "${PUBLIC:-}" ] && [ -d extra ]; then cp -r extra/. $S/addons/; for a in
 for t in "$K"/addons/skin.estuary/themes/*; do "$TP" -dupecheck -input "$t" -output "$S/addons/skin.estuary/media/$(basename "$t").xbt" >/dev/null; done
 # client IPTV interno, skin e aspetto SPDW
 mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/inputstreamhelper.xml spdw/prepare.py $S/system/spdw/; sed -i "s/NotoMono-Regular.ttf/NotoSans-Regular.ttf/" $S/addons/skin.estuary/xml/Font.xml; [ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
-python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S "$TP"
+python3 spdw/skin.py "$K" $S/addons/skin.spdw "$TP"; mkdir -p $S/addons/repository.spdw.slyguy; cp spdw/repository.slyguy.xml $S/addons/repository.spdw.slyguy/addon.xml; sed -i "s#</addons>#  <addon>skin.spdw</addon>\n</addons>#" $S/system/addon-manifest.xml
+python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S
 PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL" "$P/lib/pycrypto"
-vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.14 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
+vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.15 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
 # meno peso, poi un file solo: installare migliaia di file piccoli e' lentissimo
 python3 spdw/lighten.py $S; python3 spdw/pak.py pack $S obj/data.pak; mv obj/data.pak $S/
 A=(); while IFS= read -r f; do A+=(-a "$S/$f=$f"); done < <(cd $S; find . -type f -printf '%P\n' | sort)

@@ -6,12 +6,14 @@
 
 #include "BootLog.h"
 #include "BootScreen.h"
+#include "Extras.h"
 #include "FileItem.h"
 #include "GUILargeTextureManager.h"
 #include "ServiceBroker.h"
 #include "addons/AddonManager.h"
 #include "addons/Skin.h"
 #include "addons/addoninfo/AddonInfo.h"
+#include "addons/addoninfo/AddonType.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "dialogs/GUIDialogSelect.h"
@@ -257,18 +259,27 @@ public:
 
   void OnInitWindow() override
   {
-    m_sections = false;
+    m_page = MAIN;
+    VITA::ExtrasForget();
     Fill();
     CGUIDialogSelect::OnInitWindow();
     Refresh(); // la barra della memoria esiste solo ora
   }
 
-  void OpenPage(bool sections)
+  enum Page
   {
-    m_sections = sections;
-    if (sections)
+    MAIN,
+    HOME,
+    LOOKS,
+    ADDONS
+  };
+
+  void OpenPage(Page page)
+  {
+    m_page = page;
+    if (page != MAIN)
       m_mainRow = m_last;
-    m_last = sections ? 0 : m_mainRow;
+    m_last = page != MAIN ? 1 : m_mainRow;
     Fill();
     m_viewControl.SetItems(*m_vecList);
     m_viewControl.SetSelectedItem(m_last);
@@ -277,9 +288,9 @@ public:
 
   bool OnBack(int actionID) override
   {
-    if (!m_sections)
+    if (m_page == MAIN)
       return CGUIDialogSelect::OnBack(actionID);
-    OpenPage(false);
+    OpenPage(MAIN);
     return true;
   }
 
@@ -287,9 +298,32 @@ public:
   {
     Reset();
     m_rows.clear();
-    if (m_sections)
-    {
+    if (m_page != MAIN)
       Row("reset", BACK, "Back", "Returns to the main menu.");
+    if (m_page == LOOKS)
+    {
+      m_looks = {{"skin.spdw", "SKINDEFAULT", "SPDW"}, {"skin.spdw", "Cinema", "Cinema"}, {"skin.spdw", "Arctic", "Arctic"}};
+      static constexpr const char* help[] = {"Large tiles, and TV first.", "A side menu, and rows of pictures.",
+                                             "One large picture, and little else."};
+      ADDON::VECADDONS skins;
+      CServiceBroker::GetAddonMgr().GetAddons(skins, ADDON::AddonType::SKIN);
+      for (const auto& s : skins)
+        if (s->ID() != "skin.spdw")
+          m_looks.push_back({s->ID(), s->ID() == "skin.estuary" ? "SPDW" : "SKINDEFAULT", s->Name()});
+      for (size_t i = 0; i < m_looks.size(); i++)
+        Row("images", FIRST_LOOK + i, m_looks[i].name.c_str(), i < 3 ? help[i] : "Made for televisions: smaller letters.");
+      return;
+    }
+    if (m_page == ADDONS)
+    {
+      Row("tv", TV_LIST, "TV list (M3U)", "The address of your own list of channels, for Live TV.");
+      for (int i = 0; i < VITA::EXTRAS_COUNT; i++)
+        Row(VITA::EXTRAS[i].icon, FIRST_EXTRA + i, VITA::EXTRAS[i].label, VITA::EXTRAS[i].help);
+      Row("addons", BROWSE, "More add-ons", "Everything in Kodi's repository.");
+      return;
+    }
+    if (m_page == HOME)
+    {
       for (int i = FIRST_SECTION; i < SAVED_COUNT; i++)
         Row("full", i, tweaks[i].label, "Hidden sections leave the home screen. Nothing is deleted, and files still play.");
       return;
@@ -299,6 +333,8 @@ public:
       Row("full", FULLSCREEN, "Full screen video", "Switch between the menus and the video.");
       Row("stop", STOP_VIDEO, "Stop video", "Stops playback and gives its memory back.");
     }
+    Row("addons", EXTRAS, "Extras", "Pluto TV, YouTube, TV lists, skins: installs them from the sites of their authors.");
+    Row("images", LOOK, "Look", "SPDW, Cinema or Arctic, and the other skins.");
     static constexpr const char* help[FIRST_SECTION] = {
         "Full is the smoothest. Lower speeds save battery.",
         "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
@@ -367,9 +403,15 @@ private:
     LOGS,
     SECTIONS,
     BACK,
+    EXTRAS,
+    LOOK,
+    TV_LIST,
+    BROWSE,
     RESET,
     FULLSCREEN,
-    STOP_VIDEO
+    STOP_VIDEO,
+    FIRST_LOOK = 100,
+    FIRST_EXTRA = 200
   };
 
   static bool HasChoice(int row) { return row <= UPDATE_NEXT; }
@@ -384,8 +426,35 @@ private:
     m_rows.push_back(id);
   }
 
+  struct Style
+  {
+    std::string skin, colors, name;
+  };
+
+  static bool InUse(const Style& s)
+  {
+    if (!g_SkinInfo || g_SkinInfo->ID() != s.skin)
+      return false;
+    const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+    const std::string colors = settings->GetString(CSettings::SETTING_LOOKANDFEEL_SKINCOLORS);
+    const bool other = colors == "Cinema" || colors == "Arctic";
+    return s.skin != "skin.spdw" || colors == s.colors || (s.name == "SPDW" && !other);
+  }
+
   std::string Value(int row) const
   {
+    if (row >= FIRST_EXTRA)
+      return VITA::ExtraStatus(row - FIRST_EXTRA);
+    if (row >= FIRST_LOOK)
+      return InUse(m_looks[row - FIRST_LOOK]) ? "In use" : "";
+    if (row == LOOK && g_SkinInfo)
+    {
+      const std::string colors =
+          CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_LOOKANDFEEL_SKINCOLORS);
+      return g_SkinInfo->ID() == "skin.spdw" && (colors == "Cinema" || colors == "Arctic") ? colors : g_SkinInfo->Name();
+    }
+    if (row == TV_LIST)
+      return VITA::TvList().empty() ? "None" : "In use";
     if (row == VIDEO && tweaks[VIDEO].value == 0 && vita_video_used)
       return vita_video_used == 1 ? "Automatic (GPU)" : "Automatic (Compatible)";
     if (row == DECODE && vita_video_skips > 0)
@@ -450,9 +519,29 @@ private:
       else if (FILE* f = fopen(FLAG, "w"))
         fclose(f);
     }
-    else if (row == SECTIONS || row == BACK)
+    else if (row >= FIRST_EXTRA)
+      VITA::ExtraRun(row - FIRST_EXTRA);
+    else if (row >= FIRST_LOOK)
     {
-      OpenPage(row == SECTIONS);
+      const Style s = m_looks[row - FIRST_LOOK];
+      if (!InUse(s))
+      {
+        Close();
+        VITA::SetLook(s.skin, s.colors);
+      }
+      return;
+    }
+    else if (row == TV_LIST)
+      VITA::AskTvList();
+    else if (row == BROWSE)
+    {
+      Close();
+      Builtin("ActivateWindow(AddonBrowser,addons://repos/,return)");
+      return;
+    }
+    else if (row == SECTIONS || row == BACK || row == EXTRAS || row == LOOK)
+    {
+      OpenPage(row == SECTIONS ? HOME : row == LOOK ? LOOKS : row == EXTRAS ? ADDONS : MAIN);
       return;
     }
     else if (row == PROCESSES || row == LOGS)
@@ -493,7 +582,8 @@ private:
   std::vector<int> m_rows;
   int m_last = 0;
   int m_mainRow = 0;
-  bool m_sections = false;
+  Page m_page = MAIN;
+  std::vector<Style> m_looks;
   int m_freed = -1;
   bool m_stopped = false;
   bool m_updateNext = false;

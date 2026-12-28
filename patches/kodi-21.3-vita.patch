@@ -253,7 +253,7 @@ index 6744807..2c96f8a 100644
     * Wait for any pending/in-progress updates to complete.
     */
 diff --git a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
-index 95ecac1..c85ad0f 100644
+index 95ecac1..38a24ab 100644
 --- a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
 +++ b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
 @@ -8,6 +8,10 @@
@@ -277,7 +277,21 @@ index 95ecac1..c85ad0f 100644
  
    CXBMCTinyXML xmlDoc;
    if (!xmlDoc.LoadFile(URIUtils::AddFileToFolder(addonRealPath, "addon.xml")))
-@@ -772,7 +779,9 @@ bool CAddonInfoBuilder::GetTextList(const TiXmlElement* element, const std::stri
+@@ -354,6 +361,13 @@ bool CAddonInfoBuilder::ParseXML(const AddonInfoPtr& addon,
+ 
+         bool optional = false;
+         child->QueryBoolAttribute("optional", &optional);
++#if defined(__vita__)
++        // the first do not exist here, and add-ons that ask for them also have streams that play without;
++        // the others are packs of pictures for televisions, larger than Kodi itself
++        const std::string needed = StringUtils::CreateFromCString(child->Attribute("addon"));
++        if (StringUtils::StartsWith(needed, "inputstream.") || StringUtils::StartsWith(needed, "resource.images."))
++          optional = true;
++#endif
+ 
+         addon->m_dependencies.emplace_back(child->Attribute("addon"), CAddonVersion(minVersion),
+                                            CAddonVersion(version), optional);
+@@ -772,7 +786,9 @@ bool CAddonInfoBuilder::GetTextList(const TiXmlElement* element, const std::stri
  const char* CAddonInfoBuilder::GetPlatformLibraryName(const TiXmlElement* element)
  {
    const char* libraryName;
@@ -288,7 +302,7 @@ index 95ecac1..c85ad0f 100644
    libraryName = element->Attribute("library_android");
  #elif defined(TARGET_LINUX) || defined(TARGET_FREEBSD)
  #if defined(TARGET_FREEBSD)
-@@ -804,7 +813,9 @@ bool CAddonInfoBuilder::PlatformSupportsAddon(const AddonInfoPtr& addon)
+@@ -804,7 +820,9 @@ bool CAddonInfoBuilder::PlatformSupportsAddon(const AddonInfoPtr& addon)
  
    std::vector<std::string> supportedPlatforms = {
      "all",
@@ -399,6 +413,47 @@ index a05ffab..31f8fda 100644
  
    bool success = true;
  
+diff --git a/xbmc/application/ApplicationSkinHandling.cpp b/xbmc/application/ApplicationSkinHandling.cpp
+index bf73f14..340af44 100644
+--- a/xbmc/application/ApplicationSkinHandling.cpp
++++ b/xbmc/application/ApplicationSkinHandling.cpp
+@@ -425,6 +425,21 @@ void CApplicationSkinHandling::ReloadSkin(bool confirm)
+   m_confirmSkinChange = true;
+ }
+ 
++#if defined(__vita__)
++void CApplicationSkinHandling::SwitchSkin(const std::string& skin, const std::string& colors)
++{
++  const std::shared_ptr<CSettings> settings = CServiceBroker::GetSettingsComponent()->GetSettings();
++  m_ignoreSkinSettingChanges = true;
++  settings->SetString(CSettings::SETTING_LOOKANDFEEL_SKIN, skin);
++  for (const char* id : {CSettings::SETTING_LOOKANDFEEL_SKINTHEME, CSettings::SETTING_LOOKANDFEEL_FONT})
++    settings->GetSetting(id)->Reset();
++  settings->SetString(CSettings::SETTING_LOOKANDFEEL_SKINCOLORS, colors);
++  m_ignoreSkinSettingChanges = false;
++  settings->Save();
++  CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr, "ReloadSkin");
++}
++#endif
++
+ bool CApplicationSkinHandling::OnSettingChanged(const CSetting& setting)
+ {
+   const std::string& settingId = setting.GetId();
+diff --git a/xbmc/application/ApplicationSkinHandling.h b/xbmc/application/ApplicationSkinHandling.h
+index fc5c3d0..9e340cc 100644
+--- a/xbmc/application/ApplicationSkinHandling.h
++++ b/xbmc/application/ApplicationSkinHandling.h
+@@ -33,6 +33,10 @@ public:
+ 
+   bool OnSettingChanged(const CSetting& setting);
+   void ReloadSkin(bool confirm = false);
++#if defined(__vita__)
++  /* Skin and colours together: one reload, without the question that undoes the change after 10 seconds. */
++  void SwitchSkin(const std::string& skin, const std::string& colors);
++#endif
+ 
+ protected:
+   bool LoadSkin(const std::string& skinID);
 diff --git a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp
 index 9e65aa0..5b37fce 100644
 --- a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp

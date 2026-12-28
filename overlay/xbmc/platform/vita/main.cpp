@@ -6,6 +6,7 @@
 #include "BootLog.h"
 #include "BootScreen.h"
 #include "PackFiles.h"
+#include "Extras.h"
 #include "Tweaks.h"
 #include <psp2/kernel/threadmgr.h>
 #include "FileItem.h"
@@ -133,6 +134,7 @@ int main(int argc, char* argv[])
   SeedFile("app0:system/spdw/iptv-1.xml",
            "ux0:data/kodi-spdw/userdata/addon_data/pvr.iptvsimple/instance-settings-1.xml");
   SeedFile("app0:system/spdw/guisettings.xml", "ux0:data/kodi-spdw/userdata/guisettings.xml");
+  VITA::PrepareLook();
 
   // InputStream Helper does not know the Vita and stops add-ons that can play: its own option turns it off
   SeedFile("app0:system/spdw/inputstreamhelper.xml",

@@ -2,11 +2,15 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 14** (experimental).
+By **SPDW Factory Lab**. Current version: **build 15** (experimental).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
 *The SPDW Tweaks menu, opened with SELECT. This picture was rendered with desktop Kodi from the same window file; the readings at the top are sample values.*
+
+![The three styles and the TV channels](docs/looks.png)
+
+*The SPDW skin: SPDW style and TV channels above, Cinema and Arctic below. Rendered with desktop Kodi; channels, titles and pictures are samples.*
 
 > [!IMPORTANT]
 > This project is not affiliated with, endorsed by or supported by Team Kodi or the XBMC Foundation. "Kodi" and its logo are trademarks of the XBMC Foundation. Please do not report problems with this port to the Kodi team.
@@ -15,7 +19,7 @@ By **SPDW Factory Lab**. Current version: **build 14** (experimental).
 
 | Area | Included |
 | --- | --- |
-| Interface | Estuary (default), Confluence and Quartz; other skins can be installed from repositories |
+| Interface | The SPDW skin, made for this screen and these buttons, in three styles (SPDW, Cinema, Arctic), and Estuary. Others can be installed |
 | Add-ons | Python 3.11 with `sqlite3`, `ssl`, `bz2`, `lzma`, `pyexpat` and Pillow; repositories and zip installs |
 | Video | FFmpeg 6.0.1 software decoding, HLS (including AES-128) and unencrypted DASH |
 | Live TV | IPTV Simple Client built in: M3U playlists and XMLTV guides |
@@ -28,8 +32,8 @@ By **SPDW Factory Lab**. Current version: **build 14** (experimental).
 | Checked on | Result |
 | --- | --- |
 | Real PS Vita 1000, firmware 3.65 (build 11) | Interface, add-ons, video picture, sound and playback controls work, but it was still slow |
-| Vita3K emulator, without graphics (build 14) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | Builds 12 to 14 on a real console: installation time, speed, boot screen, heavy videos, and SMB, FTP and files over 2 GB |
+| Vita3K emulator, without graphics (build 15) | Start-up, playback, live streams, changing look, and installing, opening and removing add-ons from *Extras* run without crashes |
+| **Not confirmed yet** | Builds 12 to 15 on a real console: installation time, speed, boot screen, the new skin, YouTube, RaiPlay and Arte, heavy videos, and SMB, FTP and files over 2 GB |
 
 ### Not available
 
@@ -66,6 +70,15 @@ Installing a newer build over an old one keeps your settings, favourites and add
 ## SPDW Tweaks
 
 A native window that works with every skin and over a playing video. It shows CPU clock, frame rate, memory in use and battery, and saves each change right away in `tweaks.ini`.
+
+**Look** changes the style or the skin. **Extras** installs, and removes, what is not in the package, each from its author's own site:
+
+- the address of your M3U list, for Live TV;
+- Pluto TV and Samsung TV Plus, by SlyGuy (it adds his repository first);
+- YouTube, RaiPlay and Arte +7, from Kodi's repository;
+- the Quartz and Confluence skins, from Kodi's repository.
+
+`inputstream.adaptive` does not exist here. Add-ons that ask for it can still be installed, but only their plain streams play.
 
 | Setting | Values (default in bold) |
 | --- | --- |
@@ -111,7 +124,6 @@ You need Linux, a VitaSDK from 2026-12-20 or later, `git`, `cmake`, `make`, `pat
 export VITASDK=/usr/local/vitasdk PATH=$VITASDK/bin:$PATH
 
 ./deps.sh                      # libraries, FFmpeg and the Kodi source, into work/
-./skins.sh                     # Confluence and Quartz
 git -C work/src/xbmc apply "$PWD/patches/kodi-21.3-vita.patch"
 
 A="K=$PWD/work/src/xbmc P=$PWD/work/prefix G=$PWD/gen"
@@ -165,7 +177,7 @@ This app does not come with media. You are responsible for the add-ons and sourc
 
 ## Licence and credits
 
-The port is released under **GPL-2.0-or-later**, like Kodi; see [LICENSE](LICENSE) and [Kodi's licence notes](docs/KODI-LICENSE.md). Libraries in `vendor/` keep their own licences. The menu icons in `spdw/tweaks/` are resized from the Estuary skin by phil65 (Team Kodi), licensed under CC BY-SA 4.0.
+The port is released under **GPL-2.0-or-later**, like Kodi; see [LICENSE](LICENSE) and [Kodi's licence notes](docs/KODI-LICENSE.md). The SPDW skin (`skin/`) is based on Estuary, by phil65 and Ichabod Fletchman, and keeps its CC BY-SA 4.0 licence. Libraries in `vendor/` keep their own licences. The menu icons in `spdw/tweaks/` are resized from the Estuary skin by phil65 (Team Kodi), licensed under CC BY-SA 4.0.
 
 The SPDW logos in `art/src/` belong to SPDW Factory Lab.
 

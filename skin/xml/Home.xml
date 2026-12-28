@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol>9000</defaultcontrol>
+	<backgroundcolor>background</backgroundcolor>
+	<onload condition="![$EXP[cinema] | $EXP[arctic]] + !Skin.HasSetting(HomeMenuNoTVButton)">SetFocus(9001)</onload>
+	<controls>
+		<include>DefaultBackground</include>
+		<!-- conditions of includes are looked at when the window loads: only one of the three is in memory -->
+		<include condition="![$EXP[cinema] | $EXP[arctic]]">HomeSPDW</include>
+		<include condition="$EXP[cinema]">HomeCinema</include>
+		<include condition="$EXP[arctic]">HomeArctic</include>
+		<include content="TopBar"><param name="breadcrumbs_label" value="" /></include>
+		<include>Hints</include>
+	</controls>
+</window>

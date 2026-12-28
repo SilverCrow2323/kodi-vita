@@ -6,7 +6,7 @@ Official `21.3-Omega` source + `patches/` + `overlay/` + `compat/`.
 
 These checks used a build with a stand-in OpenGL (`link-null.sh`, `tools/nullgl.c`), some of them on earlier builds.
 
-- Full start-up, databases, Python services, and Estuary, Confluence and Quartz.
+- Full start-up, databases, Python services, and the SPDW skin, Estuary and Quartz.
 - H.264 + AAC from file and HTTP; live HLS with AES over HTTPS; unencrypted DASH.
 - IPTV Simple with 904 channels, a gzip guide and multi-resolution streams.
 - Python `sqlite3`, `ssl`, threads, accented file names, `xbmcgui`, Pillow.
@@ -96,6 +96,18 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - Keep these windows `KEEP_IN_MEMORY`. With `LOAD_EVERY_TIME` the Tweaks window was deleted while one of its controls was still handling the button press.
 - SELECT together with another button is ignored, so it does not clash with PSVshell.
 - `art.py` creates the start-up and LiveArea pictures from the Kodi source. It strips the hinting from NotoSans, which recent FreeType versions render badly.
+
+## Skin
+
+`spdw/skin.py` makes `skin.spdw` when packaging: Estuary for the secondary windows, and `skin/` for the home screens, lists, TV channels, bars and colours. The three styles are three colour files, and `Home.xml` includes only the one in use. To look at it on a PC, run `python3 spdw/skin.py <kodi> <folder> -` and use the folder as a skin in desktop Kodi (for Kodi 20, lower `xbmc.gui` to 5.16.0).
+
+- A `colordiffuse` of `00000000` means "none" to Kodi, which draws white. Use `01000000`.
+- A list that is hidden never loads. Rows stay visible while `Container(id).IsUpdating`.
+- Backdrops behind lists are only in Arctic: they are one more large picture for every row.
+
+## Extras
+
+`Extras.cpp` installs add-ons through Kodi's own installer. Kodi never installs a repository as a dependency, so SlyGuy's comes first, through `repository.spdw.slyguy`, which holds only its address and is off the rest of the time. Dependencies on `inputstream.*` and `resource.images.*` are read as optional. `python/socket.py` gives `AF_UNIX` sockets a port on the loopback, for add-ons that insist on them.
 
 ## Notes on the fixes by Breezyslasher
 
