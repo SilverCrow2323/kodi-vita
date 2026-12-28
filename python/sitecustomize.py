@@ -37,3 +37,59 @@ def _get_data(archive, entry):
 
 
 zipimport._get_data = _get_data
+
+
+# The rest was contributed by Breezyslasher (pull request 1).
+# For every module, Python asks each folder of sys.path if it has changed, 2 ms each here: with 28 of them, that was
+# half of the time an add-on took to start. A folder that was looked at just now is believed for a few seconds: a
+# module that it does not have is not looked for there. importlib.invalidate_caches() works as before.
+import time
+from importlib._bootstrap_external import FileFinder
+
+_find_spec = FileFinder.find_spec
+
+
+def _find_spec_vita(self, fullname, target=None):
+    now = time.monotonic()
+    if now - getattr(self, "_seen", -99) < 5 and self._path_mtime != -1:
+        name = fullname.rpartition(".")[2]
+        cache = self._path_cache
+        if name not in cache and not any(name + suffix in cache for suffix, _ in self._loaders):
+            return None
+        return _find_spec(self, fullname, target)
+    spec = _find_spec(self, fullname, target)
+    self._seen = now
+    return spec
+
+
+FileFinder.find_spec = _find_spec_vita
+
+
+# The Vita gives files no number (st_ino is always 0), so that Python took any two files for the same one:
+# shutil.copyfile() over a file that exists always failed (SameFileError). Here the names decide.
+import genericpath
+import os
+
+_samestat = genericpath.samestat
+
+
+def _name(path):
+    device, colon, rest = os.fsdecode(path).rpartition(":")
+    if not colon:
+        rest = os.path.abspath(rest)
+    return (device + ":" + os.path.normpath("/" + rest).lstrip("/")).lower()
+
+
+def _samefile(f1, f2):
+    s1, s2 = os.stat(f1), os.stat(f2)  # as before: an error if one is missing
+    if s1.st_ino or s2.st_ino or isinstance(f1, int) or isinstance(f2, int):
+        return _samestat(s1, s2)
+    return _name(f1) == _name(f2)
+
+
+def _samestat_vita(s1, s2):
+    return s1 is s2 if not s1.st_ino and not s2.st_ino else _samestat(s1, s2)
+
+
+genericpath.samestat = os.path.samestat = _samestat_vita
+genericpath.samefile = os.path.samefile = _samefile

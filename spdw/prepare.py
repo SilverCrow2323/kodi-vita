@@ -18,7 +18,31 @@ def report(done, total, name):
         f.write("%d|%d|%s" % (done, total, name))
 
 
+def slyguy():
+    """SlyGuy's add-ons send every piece of a video through a small web server of their own, in Python. Pluto TV and
+    Samsung TV Plus do not need it here, and it is the slowest part of all. This is their own option "Proxy": it is
+    turned off once, and the user can turn it on again."""
+    name = "script.module.slyguy"
+    done = HOME + "/userdata/addon_data/%s/spdw-proxy.txt" % name
+    if os.path.exists(done) or not any(os.path.isdir(p + name) for p in ("app0:/addons/", HOME + "/addons/")):
+        return
+    import sqlite3
+    os.makedirs(os.path.dirname(done), exist_ok=True)
+    db = sqlite3.connect(os.path.dirname(done) + "/settings.db", timeout=5)
+    db.execute('CREATE TABLE IF NOT EXISTS "settings" ("addon_id" VARCHAR(255) NOT NULL, "key" VARCHAR(255) NOT NULL, '
+               '"value" TEXT NOT NULL, PRIMARY KEY ("addon_id", "key"))')
+    db.execute('INSERT OR REPLACE INTO "settings" VALUES (?, ?, ?)', (name, "proxy_enabled", "false"))
+    db.commit()
+    db.close()
+    with open(done, "w") as f:
+        f.write("The proxy was turned off once by Kodi on Vita.\n")
+
+
 def main():
+    try:
+        slyguy()
+    except Exception as e:
+        print("slyguy: %r" % (e,), file=sys.stderr)
     try:
         with open(STATE) as f:
             state = json.load(f)

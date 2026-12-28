@@ -15,14 +15,20 @@ for g in t['glyf'].glyphs.values():
     g.removeHinting()
 T=io.BytesIO();t.save(T);f=lambda s:ImageFont.truetype(io.BytesIO(T.getvalue()),s)
 PUBBLICA='public' in sys.argv[2:]
+def logo(nome,larghezza):
+    i=Image.open('art/src/'+nome).convert('RGBA');i=i.crop(i.getbbox());return i.resize((larghezza,round(i.height*larghezza/i.width)),Image.LANCZOS)
 def nostro():
-    # simbolo SPDW: anello aperto con un satellite e un triangolo di avvio, disegno originale
-    n=1024;i=Image.new('RGBA',(n,n),(0,0,0,0));d=ImageDraw.Draw(i);d.rounded_rectangle((0,0,n-1,n-1),180,fill=(17,24,26,255))
-    d.arc((170,120,854,804),-20,290,fill=(18,160,199,255),width=70);d.ellipse((738,200,862,324),fill=(240,240,240,255))
-    d.polygon([(430,312),(430,612),(690,462)],fill=(122,202,254,255));d.text((n/2,900),'SPDW',font=f(150),fill=(240,240,240,255),anchor='mm')
-    return i.resize((256,256),Image.LANCZOS)
+    # versione pubblica: il simbolo SPDW dell'autore al posto di quello di Kodi
+    n=512;i=Image.new('RGBA',(n,n),(0,0,0,0));ImageDraw.Draw(i).rounded_rectangle((0,0,n-1,n-1),90,fill=(17,24,26,255))
+    s=logo('spdw-symbol.png',380);i.alpha_composite(s,((n-s.width)//2,(n-s.height)//2));return i.resize((256,256),Image.LANCZOS)
 icon=nostro() if PUBBLICA else Image.open(K+'/media/icon256x256.png').convert('RGBA')
 icon.save('art/symbol.png')
+# lo stesso simbolo senza riquadro, per avvio e LiveArea
+if PUBBLICA: libero=logo('spdw-symbol.png',300)
+else:
+    libero=Image.open(K+'/tools/windows/packaging/uwp/media/SplashScreen.scale-200.png').convert('RGBA').crop((403,0,838,440));libero=libero.crop(libero.getchannel('A').point(lambda v:255*(v>90)).getbbox())
+def simbolo(lato):
+    i=Image.new('RGBA',(lato,lato),(0,0,0,0));k=lato/max(libero.size);l=libero.resize((round(libero.width*k),round(libero.height*k)),Image.LANCZOS);i.alpha_composite(l,((lato-l.width)//2,(lato-l.height)//2));return i
 BLUE,WHITE,GREY=(18,160,199),(240,240,240),(160,176,182)
 def sfondo(w,h):
     # stessa luce dello sfondo di Estuary, colorata con primary_background (0E597E)
@@ -30,22 +36,32 @@ def sfondo(w,h):
     a=l[...,None]**1.5*np.array([14,89,126])*.75+np.array([3,8,11]);a+=np.random.default_rng(1).uniform(-1,1,(h,w,1))
     return Image.fromarray(a.clip(0,255).astype('uint8'))
 def scheda(w,h,lato,y,titolo,sotto):
-    i=sfondo(w,h);s=icon.resize((lato,lato),Image.LANCZOS);i.paste(s,((w-lato)//2,y),s);d=ImageDraw.Draw(i)
+    i=sfondo(w,h);s=simbolo(lato);i.paste(s,((w-lato)//2,y),s);d=ImageDraw.Draw(i)
     d.text((w/2,y+lato+34),titolo,font=f(38),fill=WHITE,anchor='mm');d.text((w/2,y+lato+74),sotto,font=f(19),fill=(122,202,254),anchor='mm')
     d.rectangle((0,h-42,w,h),fill=BLUE);d.text((22,h-21),'SPDW Factory Lab',font=f(18),fill='white',anchor='lm');d.text((w-22,h-21),B,font=f(18),fill='white',anchor='rm')
     return i
 q=lambda i,o:i.quantize(256,dither=Image.Dither.FLOYDSTEINBERG).save('art/'+o)
 b=Image.new('RGBA',(128,128),(9,24,33,255));b.alpha_composite(icon.resize((112,112),Image.LANCZOS),(8,8));q(b.convert('RGB'),'icon0.png')
-avvio=scheda(960,544,190,92,'Kodi for PS Vita','21.3 Omega - unofficial port' if PUBBLICA else '21.3 Omega');q(avvio,'pic0.png');avvio.save('art/splash.jpg',quality=93,subsampling=0)
-q(scheda(840,500,150,60,'Kodi for PS Vita','21.3 Omega - unofficial port' if PUBBLICA else '21.3 Omega'),'bg.png')
+avvio=scheda(960,544,190,92,'Kodi on Vita','21.3 Omega - unofficial port' if PUBBLICA else '21.3 Omega');avvio.save('art/splash.jpg',quality=93,subsampling=0)
+p=Image.new('RGB',(960,544),(5,10,14));l=logo('spdw-factory.png',560);p.paste(l,((960-l.width)//2,205-l.height//2),l);q(p,'pic0.png')
+q(scheda(840,500,150,60,'Kodi on Vita','21.3 Omega - unofficial port' if PUBBLICA else '21.3 Omega'),'bg.png')
 s=Image.new('RGB',(280,158),(26,33,35));d=ImageDraw.Draw(s);d.rectangle((0,0,280,34),fill=BLUE);d.text((14,17),'Kodi',font=f(17),fill='white',anchor='lm')
 d.text((140,96),'Start',font=f(44),fill=WHITE,anchor='mm');q(s,'startup.png')
 
-# schermata di aggiornamento: simbolo a sinistra (la particella gli gira intorno), testi a destra
-u=sfondo(960,544);s=icon.resize((140,140),Image.LANCZOS);u.paste(s,(190-70,232-70),s);d=ImageDraw.Draw(u)
-o=Image.new('RGBA',(960*2,544*2));ImageDraw.Draw(o).ellipse([(190-122)*2,(232-122)*2,(190+122)*2,(232+122)*2],outline=(122,202,254,56),width=3);u.paste(o.resize((960,544),Image.LANCZOS),(0,0),o.resize((960,544),Image.LANCZOS))
-d.rectangle((0,502,960,544),fill=BLUE);d.text((22,523),'SPDW Factory Lab',font=f(18),fill='white',anchor='lm');d.text((938,523),B,font=f(18),fill='white',anchor='rm')
-u.save('art/update.jpg',quality=93,subsampling=0)
-y,x=np.mgrid[0:64,0:64];r=np.hypot(x-31.5,y-31.5)/31.5
-a=np.clip(np.where(r<.42,1,np.clip((1-r)/.58,0,1)**1.6),0,1)*(r<1);w=np.clip((.5-r)*4,0,1)[...,None]
-Image.fromarray(np.dstack([(w*255+(1-w)*np.array([122,202,254])),a*255]).astype('uint8'),'RGBA').save('art/particle.png')
+# schermata di caricamento (BootScreen.c): immagini e caratteri in un file solo, gia' pronti
+import struct
+def pezzo(i):
+    a=np.asarray(i.convert('RGBA')).astype(int).copy();a[...,:3]=a[...,:3]*a[...,3:]//255
+    return struct.pack('<ii',i.width,i.height)+a.astype('uint8').tobytes()
+def lettere(dim):
+    c=f(dim);t,d=b'',b''
+    for n in range(32,127):
+        x0,y0,x1,y1=c.getbbox(chr(n),anchor='ls');w,h=max(0,x1-x0),max(0,y1-y0)
+        t+=struct.pack('<6hI',w,h,x0,y0,round(c.getlength(chr(n))),0,len(d))
+        if w and h:
+            m=Image.new('L',(w,h));ImageDraw.Draw(m).text((-x0,-y0),chr(n),font=c,fill=255,anchor='ls');d+=m.tobytes()
+    d+=bytes(-len(d)%4);return struct.pack('<I',len(d))+t+d
+titolo=Image.new('RGBA',(620,104));d=ImageDraw.Draw(titolo);d.text((310,34),'Kodi on Vita',font=f(56),fill=WHITE,anchor='mm')
+d.text((310,86),'21.3 Omega  -  unofficial port  -  '+B,font=f(18),fill=(122,202,254),anchor='mm')
+dati=b''.join(map(pezzo,(logo('spdw-factory.png',560),logo('spdw-symbol.png',56),simbolo(158),titolo,logo('spdw-factory.png',112))))+lettere(16)+lettere(21)
+open('art/boot.bin','wb').write(struct.pack('<4sI',b'SPB1',len(dati))+dati)

@@ -5,6 +5,7 @@
  *  Se Kodi si chiude per un errore, ne scrive il motivo sullo schermo (senza GPU) e aspetta un tasto.
  */
 #include "BootLog.h"
+#include "BootScreen.h"
 #include <psp2/ctrl.h>
 #include <psp2/display.h>
 #include <psp2/kernel/processmgr.h>
@@ -74,6 +75,7 @@ static void tail(const char* file, const char* filter, int max, int skip)
 
 void vita_error_screen(const char* why)
 {
+  vita_boot_stop();
   if (__atomic_exchange_n(&shown, 1, __ATOMIC_SEQ_CST))
   {
     sceKernelExitDeleteThread(0);

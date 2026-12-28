@@ -40,6 +40,13 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - SQLite uses `synchronous=OFF` and `journal_mode=PERSIST`. A power cut during a write can damage a database.
 - `python311.zip` stays open (`python/sitecustomize.py`) instead of being reopened for each module.
 
+## Boot screen
+
+- `BootScreen.c` draws the animation and both progress bars in software, on a thread of its own, straight to the display. It starts first in `main()` and ends when the home screen is ready, so loading does not wait for it. Kodi's own splash is turned off.
+- `vita_boot_step()` starts an element and `vita_boot_item()` reports its progress. Where Kodi gives no progress, the bar of the element is an estimate.
+- Its memory is freed only when the display shows another frame.
+- `art.py` packs the pictures and letters into `art/boot.bin`. `tools/boot-preview.sh` plays the animation on a PC.
+
 ## Start-up updates
 
 - `StartupUpdate.cpp` runs before the skin loads; `spdw/prepare.py` compiles the add-ons. Files: `update.log`, `last_update.txt`, `update.now` (forces a run), `prepared.json`.
@@ -61,6 +68,9 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - `pyexpat` must use CPython's internal expat, to match `_elementtree`.
 - `ceval.c` is rebuilt with computed gotos (`pymods.sh`), which the VitaSDK package lacks.
 
+- In Python 3.11 a waiting thread asks only its own interpreter for the GIL, so an add-on that computed stopped all the others. `patches/cpython-gil.patch` asks the holder.
+- SlyGuy's add-ons send every piece of a video through a web server in Python. `prepare.py` turns off that option once (`proxy_enabled`); the user can turn it on again.
+
 ## Video
 
 - vitaGL's `glIsTexture(0)` returns true. Kodi uses that call to decide whether to create the YUV textures, so it never created them and skipped every frame: sound and controls worked, the picture did not. `--wrap=glIsTexture` corrects it.
@@ -68,6 +78,9 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - **Automatic** starts with GPU, reads some pixels back and switches to Compatible if nothing was drawn.
 - vitaGL reports every GLSL shader as compiled, so a failed shader does not show up as an error. Check the `video:` lines in `boot.log`.
 - There is no deinterlacing or colour primaries conversion.
+
+- Sound comes first: when decoding is more than 0.7 s late, `VideoPlayerVideo.cpp` drops packets up to a key frame that is on time. Otherwise the video queue fills up, reading stops and the sound runs dry. Look for `audio:` and `too slow` in `boot.log`.
+- HLS streams are opened once. Upstream opens them twice, for an option our FFmpeg does not have.
 
 ## Interface
 

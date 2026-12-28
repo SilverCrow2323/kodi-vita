@@ -5,10 +5,13 @@
 
 #include "AESinkVita.h"
 
+#include "BootLog.h"
+
 #include "cores/AudioEngine/AESinkFactory.h"
 #include "utils/log.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include <psp2/audioout.h>
@@ -18,6 +21,29 @@ namespace
 constexpr unsigned int GRAIN = 1024;
 const enum AEChannel STEREO[] = {AE_CH_FL, AE_CH_FR, AE_CH_NULL};
 constexpr unsigned int RATES[] = {48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000};
+
+/* Dice in boot.log se alle casse arriva davvero un suono: una riga quando cambia, piu' un riepilogo ogni 30 s. */
+void Meter(const int16_t* data)
+{
+  static int peak, blocks, silent, state = -1;
+  int now = 0;
+  for (unsigned int i = 0; i < GRAIN * 2; i += 7)
+    now = std::max(now, std::abs(static_cast<int>(data[i])));
+  peak = std::max(peak, now);
+  silent += now < 8;
+  if (++blocks % 47) // circa un secondo
+    return;
+  static int seconds, lastPeak;
+  lastPeak = std::max(lastPeak, peak);
+  const int sound = peak >= 8;
+  if (sound != state || ++seconds >= 30)
+  {
+    vita_bootlog("audio: %s, peak %d, silent blocks %d of %d", sound ? "sound" : "silence", lastPeak, silent, blocks);
+    state = sound;
+    seconds = lastPeak = silent = blocks = 0;
+  }
+  peak = 0;
+}
 } // namespace
 
 void CAESinkVita::Register()
@@ -58,6 +84,7 @@ bool CAESinkVita::Initialize(AEAudioFormat& format, std::string& device)
                ? format.m_sampleRate
                : 48000;
   m_port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_BGM, GRAIN, m_rate, SCE_AUDIO_OUT_MODE_STEREO);
+  vita_bootlog("audio: port %#x, %u Hz", static_cast<unsigned>(m_port), m_rate);
   if (m_port < 0)
   {
     CLog::Log(LOGERROR, "AESinkVita: could not open the audio port ({:#x})", static_cast<unsigned>(m_port));
@@ -103,6 +130,7 @@ unsigned int CAESinkVita::AddPackets(uint8_t** data, unsigned int frames, unsign
   std::memcpy(buffer.data(), data[0] + offset * 4, count * 4);
   if (count < GRAIN)
     std::memset(buffer.data() + count * 2, 0, (GRAIN - count) * 4);
+  Meter(buffer.data());
   if (sceAudioOutOutput(m_port, buffer.data()) < 0) // blocca finche' c'e' posto
     return 0;
   m_current ^= 1;

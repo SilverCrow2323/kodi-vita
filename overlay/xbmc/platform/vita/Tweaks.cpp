@@ -5,10 +5,12 @@
 #include "Tweaks.h"
 
 #include "BootLog.h"
+#include "BootScreen.h"
 #include "FileItem.h"
 #include "GUILargeTextureManager.h"
 #include "ServiceBroker.h"
 #include "addons/AddonManager.h"
+#include "addons/Skin.h"
 #include "addons/addoninfo/AddonInfo.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
@@ -42,7 +44,7 @@
 
 extern "C"
 {
-extern int vita_video_output, vita_video_used;
+extern int vita_video_output, vita_video_used, vita_video_skips;
 extern int vita_max_pixels, vita_max_bandwidth, vita_skip_loop_filter, vita_image_side;
 extern int _newlib_heap_size_user;
 }
@@ -61,6 +63,15 @@ enum Id
   IMAGES,
   LIGHT_UI,
   UPDATES,
+  FIRST_SECTION, // da qui le sezioni della schermata iniziale, in una pagina a parte
+  S_MOVIES = FIRST_SECTION,
+  S_TVSHOWS,
+  S_MUSIC,
+  S_MUSICVIDEOS,
+  S_PICTURES,
+  S_RADIO,
+  S_GAMES,
+  S_WEATHER,
   SAVED_COUNT
 };
 
@@ -81,7 +92,22 @@ Tweak tweaks[SAVED_COUNT] = {
     {"images", "Artwork size", {"Small", "Normal"}, 1, 1},
     {"lightui", "Light interface", {"Off", "On"}, 1, 1},
     {"updates", "Updates", {"At start, once a day", "At every start", "In background", "Never"}, 0, 0},
+    {"home_movies", "Movies", {"Hidden", "Shown"}, 1, 1},
+    {"home_tvshows", "TV shows", {"Hidden", "Shown"}, 1, 1},
+    {"home_music", "Music", {"Hidden", "Shown"}, 0, 0},
+    {"home_musicvideos", "Music videos", {"Hidden", "Shown"}, 0, 0},
+    {"home_pictures", "Pictures", {"Hidden", "Shown"}, 0, 0},
+    {"home_radio", "Radio", {"Hidden", "Shown"}, 0, 0},
+    {"home_games", "Games", {"Hidden", "Shown"}, 0, 0},
+    {"home_weather", "Weather", {"Hidden", "Shown"}, 0, 0},
 };
+
+/* Voci che nascondono le sezioni: Estuary e Confluence, poi Quartz. */
+constexpr const char* SECTION_SETTINGS[SAVED_COUNT - FIRST_SECTION][2] = {
+    {"HomeMenuNoMovieButton", "MoviesSectionHide"}, {"HomeMenuNoTVShowButton", "TVSectionHide"},
+    {"HomeMenuNoMusicButton", "MusicSectionHide"},  {"HomeMenuNoMusicVideoButton", nullptr},
+    {"HomeMenuNoPicturesButton", "PicturesSectionHide"}, {"HomeMenuNoRadioButton", nullptr},
+    {"HomeMenuNoGamesButton", nullptr}, {"HomeMenuNoWeatherButton", nullptr}};
 
 std::atomic<bool> applyInterface{false};
 std::atomic<bool> applyUpdates{false};
@@ -126,6 +152,9 @@ void Apply(int id)
       break;
     case UPDATES:
       applyUpdates = true;
+      break;
+    default:
+      applyInterface = true;
       break;
   }
 }
@@ -226,14 +255,49 @@ public:
 
   void OnInitWindow() override
   {
+    m_sections = false;
+    Fill();
+    CGUIDialogSelect::OnInitWindow();
+    Refresh(); // la barra della memoria esiste solo ora
+  }
+
+  void OpenPage(bool sections)
+  {
+    m_sections = sections;
+    if (sections)
+      m_mainRow = m_last;
+    m_last = sections ? 0 : m_mainRow;
+    Fill();
+    m_viewControl.SetItems(*m_vecList);
+    m_viewControl.SetSelectedItem(m_last);
+    Refresh();
+  }
+
+  bool OnBack(int actionID) override
+  {
+    if (!m_sections)
+      return CGUIDialogSelect::OnBack(actionID);
+    OpenPage(false);
+    return true;
+  }
+
+  void Fill()
+  {
     Reset();
     m_rows.clear();
+    if (m_sections)
+    {
+      Row("reset", BACK, "Back", "Returns to the main menu.");
+      for (int i = FIRST_SECTION; i < SAVED_COUNT; i++)
+        Row("full", i, tweaks[i].label, "Hidden sections leave the home screen. Nothing is deleted, and files still play.");
+      return;
+    }
     if (IsVideoPlaying())
     {
       Row("full", FULLSCREEN, "Full screen video", "Switch between the menus and the video.");
       Row("stop", STOP_VIDEO, "Stop video", "Stops playback and gives its memory back.");
     }
-    static constexpr const char* help[SAVED_COUNT] = {
+    static constexpr const char* help[FIRST_SECTION] = {
         "Full is the smoothest. Lower speeds save battery.",
         "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
         "Faster decoding skips some smoothing of the picture. Applies to the next video.",
@@ -241,10 +305,11 @@ public:
         "Small artwork needs less memory with add-ons full of posters.",
         "Removes sliding animations and big backdrops in the Kodi skin.",
         "At start: add-ons update before Kodi opens, then nothing runs in background."};
-    for (int i = 0; i < SAVED_COUNT; i++)
+    for (int i = 0; i < FIRST_SECTION; i++)
       Row(tweaks[i].key, i, tweaks[i].label, help[i]);
     if (CServiceBroker::GetAddonMgr().IsAddonInstalled(IPTV))
       Row("tv", LIVE_TV, "Live TV", "Off frees the memory of the channel list and guide.");
+    Row("images", SECTIONS, "Home sections", "Hide what you do not use: music, pictures, games and more.");
     Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Kodi.");
     Row("free", FREE, "Free memory now", "Drops artwork that is not on screen. Also happens by itself when memory is low.");
     Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
@@ -253,9 +318,6 @@ public:
     Row("reset", RESET, "Recommended settings", "Goes back to the settings chosen for the PS Vita.");
     SetSelected(std::min(m_last, m_vecList->Size() - 1));
     SetProperty("build", "Kodi 21.3  |  build " SPDW_BUILD);
-    Refresh();
-    CGUIDialogSelect::OnInitWindow();
-    Refresh(); // la barra della memoria esiste solo ora
   }
 
   bool OnAction(const CAction& action) override
@@ -301,6 +363,8 @@ private:
     STOP_ADDONS,
     PROCESSES,
     LOGS,
+    SECTIONS,
+    BACK,
     RESET,
     FULLSCREEN,
     STOP_VIDEO
@@ -322,6 +386,13 @@ private:
   {
     if (row == VIDEO && tweaks[VIDEO].value == 0 && vita_video_used)
       return vita_video_used == 1 ? "Automatic (GPU)" : "Automatic (Compatible)";
+    if (row == DECODE && vita_video_skips > 0)
+      return StringUtils::Format("{} ({} jumps)", tweaks[row].options[tweaks[row].value], vita_video_skips);
+    if (row == SECTIONS)
+      return StringUtils::Format("{} of {} shown",
+                                 std::count_if(tweaks + FIRST_SECTION, tweaks + SAVED_COUNT,
+                                               [](const Tweak& t) { return t.value != 0; }),
+                                 SAVED_COUNT - FIRST_SECTION);
     if (row < SAVED_COUNT)
       return tweaks[row].options[tweaks[row].value];
     if (row == LIVE_TV)
@@ -377,6 +448,11 @@ private:
       else if (FILE* f = fopen(FLAG, "w"))
         fclose(f);
     }
+    else if (row == SECTIONS || row == BACK)
+    {
+      OpenPage(row == SECTIONS);
+      return;
+    }
     else if (row == PROCESSES || row == LOGS)
     {
       Close();
@@ -414,6 +490,8 @@ private:
   RESOLUTION_INFO m_res;
   std::vector<int> m_rows;
   int m_last = 0;
+  int m_mainRow = 0;
+  bool m_sections = false;
   int m_freed = -1;
   bool m_stopped = false;
   bool m_updateNext = false;
@@ -516,8 +594,21 @@ void VITA::TweaksTick()
   InfoTick();
   if (applyUpdates)
     ApplyUpdateMode();
+  static int drawn;
+  if (drawn >= 0 && ++drawn >= 60) // Kodi draws by itself now
+    drawn = vita_boot_free() ? -1 : 0;
+  static std::string skin; // ogni skin ha le sue impostazioni: si ripetono quando cambia
+  if (g_SkinInfo && g_SkinInfo->ID() != skin)
+  {
+    skin = g_SkinInfo->ID();
+    applyInterface = true;
+  }
   if (applyInterface.exchange(false))
   {
+    for (int i = FIRST_SECTION; i < SAVED_COUNT; i++)
+      for (const char* name : SECTION_SETTINGS[i - FIRST_SECTION])
+        if (name)
+          Builtin(std::string(tweaks[i].value ? "Skin.Reset(" : "Skin.SetBool(") + name + ")");
     const char* command = tweaks[LIGHT_UI].value ? "Skin.SetBool(" : "Skin.Reset(";
     for (const char* s : {"no_slide_animations", "no_fanart"}) // Estuary; le altre skin li ignorano
       Builtin(std::string(command) + s + ")");

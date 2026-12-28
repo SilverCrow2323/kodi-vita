@@ -2,7 +2,7 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 11** (experimental).
+By **SPDW Factory Lab**. Current version: **build 12** (experimental).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -26,9 +26,9 @@ By **SPDW Factory Lab**. Current version: **build 11** (experimental).
 
 | Checked on | Result |
 | --- | --- |
-| Real PS Vita 1000, firmware 3.65 (build 10) | Interface, add-ons, sound and playback controls work, but the video picture was invisible. Build 11 fixes the cause found in the code |
-| Vita3K emulator, without graphics (build 11) | Start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | The video picture, its colours and smooth playback of build 11 on a real console |
+| Real PS Vita 1000, firmware 3.65 (build 11) | Interface, add-ons, video picture, sound and playback controls work, but it was still slow |
+| Vita3K emulator, without graphics (build 12) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | Build 12 on a real console: its speed, its boot screen and heavy videos |
 
 ### Not available
 
@@ -75,6 +75,7 @@ A native window that works with every skin and over a playing video. It shows CP
 | Artwork size | Small, **Normal** |
 | Light interface | Off, **On** |
 | Live TV | Off, **On** |
+| Home sections | Shows or hides Movies, TV shows, Music, Music videos, Pictures, Radio, Games and Weather. **Only Movies and TV shows are shown at first** |
 | Updates | **At start, once a day**, At every start, In background, Never |
 
 If you hear a video but see no picture, set **Video output** to **Compatible**. It is slower, and it also works while a video is playing.
@@ -164,5 +165,9 @@ This app does not come with media. You are responsible for the add-ons and sourc
 ## Licence and credits
 
 The port is released under **GPL-2.0-or-later**, like Kodi; see [LICENSE](LICENSE) and [Kodi's licence notes](docs/KODI-LICENSE.md). Libraries in `vendor/` keep their own licences. The menu icons in `spdw/tweaks/` are resized from the Estuary skin by phil65 (Team Kodi), licensed under CC BY-SA 4.0.
+
+The SPDW logos in `art/src/` belong to SPDW Factory Lab.
+
+Thanks to [Breezyslasher](https://github.com/Breezyslasher) for fixes to add-ons, folders and sockets.
 
 Built on the work of [Team Kodi](https://github.com/xbmc/xbmc), [VitaSDK](https://vitasdk.org), [vitaGL](https://github.com/Rinnegatamante/vitaGL) by Rinnegatamante, [cpython-vita](https://github.com/SonicMastr/cpython-vita) by SonicMastr, [FFmpeg](https://ffmpeg.org), [IPTV Simple Client](https://github.com/kodi-pvr/pvr.iptvsimple) and [Vita3K](https://vita3k.org).

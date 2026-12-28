@@ -1,3 +1,28 @@
+diff --git a/xbmc/DatabaseManager.cpp b/xbmc/DatabaseManager.cpp
+index 38250b4..6e0f5af 100644
+--- a/xbmc/DatabaseManager.cpp
++++ b/xbmc/DatabaseManager.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "DatabaseManager.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootScreen.h"
++#endif
++
+ #include "ServiceBroker.h"
+ #include "TextureDatabase.h"
+ #include "addons/AddonDatabase.h"
+@@ -73,6 +77,9 @@ bool CDatabaseManager::CanOpen(const std::string &name)
+ 
+ void CDatabaseManager::UpdateDatabase(CDatabase &db, DatabaseSettings *settings)
+ {
++#if defined(TARGET_VITA)
++  vita_boot_item(-1, db.GetBaseDBName());
++#endif
+   std::string name = db.GetBaseDBName();
+   UpdateStatus(name, DB_UPDATING);
+   if (Update(db, settings ? *settings : DatabaseSettings()))
 diff --git a/xbmc/URL.cpp b/xbmc/URL.cpp
 index 99b661e..a791032 100644
 --- a/xbmc/URL.cpp
@@ -60,10 +85,31 @@ index 6744807..2c96f8a 100644
     * Wait for any pending/in-progress updates to complete.
     */
 diff --git a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
-index 95ecac1..9017903 100644
+index 95ecac1..c85ad0f 100644
 --- a/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
 +++ b/xbmc/addons/addoninfo/AddonInfoBuilder.cpp
-@@ -772,7 +772,9 @@ bool CAddonInfoBuilder::GetTextList(const TiXmlElement* element, const std::stri
+@@ -8,6 +8,10 @@
+ 
+ #include "AddonInfoBuilder.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootScreen.h"
++#endif
++
+ #include "CompileInfo.h"
+ #include "LangInfo.h"
+ #include "addons/Repository.h"
+@@ -207,6 +211,9 @@ AddonInfoPtr CAddonInfoBuilder::Generate(const std::string& id, AddonType type)
+ AddonInfoPtr CAddonInfoBuilder::Generate(const std::string& addonPath, bool platformCheck /*= true*/)
+ {
+   auto addonRealPath = CSpecialProtocol::TranslatePath(addonPath);
++#if defined(TARGET_VITA)
++  vita_boot_item(-1, URIUtils::GetFileName(addonPath.substr(0, addonPath.find_last_not_of('/') + 1)).c_str());
++#endif
+ 
+   CXBMCTinyXML xmlDoc;
+   if (!xmlDoc.LoadFile(URIUtils::AddFileToFolder(addonRealPath, "addon.xml")))
+@@ -772,7 +779,9 @@ bool CAddonInfoBuilder::GetTextList(const TiXmlElement* element, const std::stri
  const char* CAddonInfoBuilder::GetPlatformLibraryName(const TiXmlElement* element)
  {
    const char* libraryName;
@@ -74,7 +120,7 @@ index 95ecac1..9017903 100644
    libraryName = element->Attribute("library_android");
  #elif defined(TARGET_LINUX) || defined(TARGET_FREEBSD)
  #if defined(TARGET_FREEBSD)
-@@ -804,7 +806,9 @@ bool CAddonInfoBuilder::PlatformSupportsAddon(const AddonInfoPtr& addon)
+@@ -804,7 +813,9 @@ bool CAddonInfoBuilder::PlatformSupportsAddon(const AddonInfoPtr& addon)
  
    std::vector<std::string> supportedPlatforms = {
      "all",
@@ -86,32 +132,74 @@ index 95ecac1..9017903 100644
  #if defined(__ARM_ARCH_7A__)
      "android-armv7",
 diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
-index a05ffab..9979473 100644
+index a05ffab..95798d6 100644
 --- a/xbmc/application/Application.cpp
 +++ b/xbmc/application/Application.cpp
-@@ -8,6 +8,10 @@
+@@ -8,6 +8,11 @@
  
  #include "Application.h"
  
 +#if defined(TARGET_VITA)
++#include "platform/vita/BootScreen.h"
 +#include "platform/vita/StartupUpdate.h"
 +#endif
 +
  #include "Autorun.h"
  #include "CompileInfo.h"
  #include "DatabaseManager.h"
-@@ -736,6 +740,10 @@ bool CApplication::Initialize()
+@@ -640,6 +645,9 @@ bool CApplication::Initialize()
+   // initialize (and update as needed) our databases
+   CDatabaseManager &databaseManager = m_ServiceManager->GetDatabaseManager();
+ 
++#if defined(TARGET_VITA)
++  vita_boot_step(38, "Databases");
++#endif
+   CEvent event(true);
+   CServiceBroker::GetJobManager()->Submit([&databaseManager, &event]() {
+     databaseManager.Initialize();
+@@ -663,6 +671,9 @@ bool CApplication::Initialize()
+   // Initialize GUI font manager to build/update fonts cache
+   //! @todo Move GUIFontManager into service broker and drop the global reference
+   event.Reset();
++#if defined(TARGET_VITA)
++  vita_boot_step(41, "Fonts");
++#endif
+   GUIFontManager& guiFontManager = g_fontManager;
+   CServiceBroker::GetJobManager()->Submit([&guiFontManager, &event]() {
+     guiFontManager.Initialize();
+@@ -694,6 +705,9 @@ bool CApplication::Initialize()
+   {
+     const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+ 
++#if defined(TARGET_VITA)
++    vita_boot_step(45, "Windows");
++#endif
+     CServiceBroker::GetGUI()->GetWindowManager().CreateWindows();
+ 
+     skinHandling->m_confirmSkinChange = false;
+@@ -736,6 +750,11 @@ bool CApplication::Initialize()
        }
      }
  
 +#if defined(TARGET_VITA)
 +    VITA::StartupUpdate();
++    vita_boot_step(86, "Skin");
 +#endif
 +
      // Start splashscreen and load skin
      CServiceBroker::GetRenderSystem()->ShowSplash("");
      skinHandling->m_confirmSkinChange = true;
-@@ -807,6 +815,9 @@ bool CApplication::Initialize()
+@@ -799,6 +818,9 @@ bool CApplication::Initialize()
+     uiInitializationFinished = true;
+   }
+ 
++#if defined(TARGET_VITA)
++  vita_boot_step(92, "Services and TV");
++#endif
+   CJSONRPC::Initialize();
+ 
+   CServiceBroker::RegisterSpeechRecognition(speech::ISpeechRecognition::CreateInstance());
+@@ -807,6 +829,9 @@ bool CApplication::Initialize()
    {
      CLog::Log(LOGERROR, "Application - Init3 failed");
    }
@@ -121,6 +209,68 @@ index a05ffab..9979473 100644
  
    g_sysinfo.Refresh();
  
+@@ -831,6 +856,9 @@ bool CApplication::Initialize()
+   if (!profileManager->UsingLoginScreen())
+     CServiceBroker::GetServiceAddons().Start();
+ 
++#if defined(TARGET_VITA)
++  vita_boot_finish();
++#endif
+   CLog::Log(LOGINFO, "initialize done");
+ 
+   const auto appPower = GetComponent<CApplicationPowerHandling>();
+diff --git a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp
+index 9e65aa0..5b37fce 100644
+--- a/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp
++++ b/xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp
+@@ -26,6 +26,12 @@
+ #include <memory>
+ #include <mutex>
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootLog.h"
++
++#include <psp2/kernel/processmgr.h>
++#endif
++
+ using namespace AE;
+ using namespace ActiveAE;
+ 
+@@ -2419,6 +2425,23 @@ CSampleBuffer* CActiveAE::SyncStream(CActiveAEStream *stream)
+     CLog::Log(LOGDEBUG, "ActiveAE::SyncStream - average error of {:f}, start adjusting", error);
+   }
+ 
++#if defined(TARGET_VITA)
++  if (newerror)
++  {
++    static int logged = -1, lines;
++    static unsigned int last;
++    const unsigned int t = sceKernelGetProcessTimeLow() / 1000;
++    const int state = static_cast<int>(stream->m_syncState);
++    if (state != logged || t - last > 10000)
++    {
++      if (++lines < 200)
++        vita_bootlog("audio: sync state %d, error %d ms", state, static_cast<int>(error));
++      logged = state;
++      last = t;
++    }
++  }
++#endif
++
+   if (stream->m_syncState == CAESyncInfo::AESyncState::SYNC_MUTE)
+   {
+     CSampleBuffer *buf = stream->m_processingBuffers->m_outputSamples.front();
+@@ -2488,6 +2511,10 @@ CSampleBuffer* CActiveAE::SyncStream(CActiveAEStream *stream)
+       int framesToSkip = -error / 1000 * buf->pkt->config.sample_rate;
+       if (framesToSkip > buf->pkt->nb_samples)
+         framesToSkip = buf->pkt->nb_samples;
++#if defined(TARGET_VITA)
++      // late sound catches up while still audible, instead of being thrown away for as long as it is late
++      framesToSkip = std::min(framesToSkip, buf->pkt->nb_samples / 2);
++#endif
+       if (m_mode == MODE_TRANSCODE)
+       {
+         if (framesToSkip > (int) (m_encoderFormat.m_frames / 2))
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
 index d66378f..02be069 100644
 --- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
@@ -170,7 +320,7 @@ index d66378f..02be069 100644
    }
  
 diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
-index 1aebc3d..20924bd 100644
+index 1aebc3d..ab789cc 100644
 --- a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
 +++ b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
 @@ -8,6 +8,10 @@
@@ -184,7 +334,55 @@ index 1aebc3d..20924bd 100644
  #include "DVDDemuxUtils.h"
  #include "DVDInputStreams/DVDInputStream.h"
  #ifdef HAVE_LIBBLURAY
-@@ -2222,6 +2226,31 @@ unsigned int CDVDDemuxFFmpeg::HLSSelectProgram()
+@@ -330,6 +334,7 @@ bool CDVDDemuxFFmpeg::Open(const std::shared_ptr<CDVDInputStream>& pInput, bool
+         av_dict_free(&options);
+         return false;
+       }
++#if !defined(TARGET_VITA) // the second time is for an option our FFmpeg does not have: hls.c keeps one variant already
+       av_dict_free(&options);
+       avformat_close_input(&m_pFormatContext);
+       m_pFormatContext = avformat_alloc_context();
+@@ -343,6 +348,7 @@ bool CDVDDemuxFFmpeg::Open(const std::shared_ptr<CDVDInputStream>& pInput, bool
+         av_dict_free(&options);
+         return false;
+       }
++#endif
+     }
+     av_dict_free(&options);
+   }
+@@ -1030,6 +1036,9 @@ DemuxPacket* CDVDDemuxFFmpeg::ReadInternal(bool keep)
+   // on some cases where the received packet is invalid we will need to return an empty packet (0 length) otherwise the main loop (in CVideoPlayer)
+   // would consider this the end of stream and stop.
+   bool bReturnEmpty = false;
++#if defined(TARGET_VITA)
++  bool keyFrame = false;
++#endif
+   {
+     std::unique_lock<CCriticalSection> lock(m_critSection); // open lock scope
+     if (m_pFormatContext)
+@@ -1123,6 +1132,9 @@ DemuxPacket* CDVDDemuxFFmpeg::ReadInternal(bool keep)
+           }
+           else
+             pPacket = CDVDDemuxUtils::AllocateDemuxPacket(m_pkt.pkt.size);
++#if defined(TARGET_VITA)
++          keyFrame = (m_pkt.pkt.flags & AV_PKT_FLAG_KEY) != 0;
++#endif
+         }
+         else
+           bReturnEmpty = true;
+@@ -1233,6 +1245,11 @@ DemuxPacket* CDVDDemuxFFmpeg::ReadInternal(bool keep)
+       if (stream && stream->codec == AV_CODEC_ID_H264)
+         pPacket->recoveryPoint = m_seekToKeyFrame;
+       m_seekToKeyFrame = false;
++#if defined(TARGET_VITA)
++      // tells CVideoPlayerVideo where it can start again after skipping
++      if (keyFrame)
++        pPacket->recoveryPoint = true;
++#endif
+     }
+     if (!stream)
+     {
+@@ -2222,6 +2239,31 @@ unsigned int CDVDDemuxFFmpeg::HLSSelectProgram()
        }
      }
  
@@ -230,10 +428,25 @@ index d7795f7..35ec146 100644
    m_disconAdjustTimeMs = processInfo.GetMaxPassthroughOffSyncDuration();
  }
 diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
-index c42f8f3..7157c50 100644
+index c42f8f3..d3987fd 100644
 --- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
 +++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
-@@ -68,7 +68,7 @@ CVideoPlayerVideo::CVideoPlayerVideo(CDVDClock* pClock
+@@ -22,6 +22,14 @@
+ #include "windowing/GraphicContext.h"
+ #include "windowing/WinSystem.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootLog.h"
++extern "C"
++{
++int vita_video_skips = 0; // jumps to a later key frame in this session, shown by the Tweaks menu
++}
++#endif
++
+ #include <iomanip>
+ #include <iterator>
+ #include <memory>
+@@ -68,7 +76,7 @@ CVideoPlayerVideo::CVideoPlayerVideo(CDVDClock* pClock
    m_fForcedAspectRatio = 0;
  
    // 128 MB allows max bitrate of 128 Mbit/s (e.g. UHD Blu-Ray) during 8 seconds
@@ -242,6 +455,69 @@ index c42f8f3..7157c50 100644
    m_messageQueue.SetMaxTimeSize(8.0);
  
    m_iDroppedFrames = 0;
+@@ -546,6 +554,46 @@ void CVideoPlayerVideo::Process()
+         m_stalled = false;
+       }
+ 
++#if defined(TARGET_VITA)
++      /* The sound never waits for the picture. When decoding falls behind, the video queue fills up, reading
++       * stops and the sound runs dry. So drop everything up to a key frame that is on time again. */
++      if (m_syncState == IDVDStreamPlayer::SYNC_INSYNC && m_speed == DVD_PLAYSPEED_NORMAL && !bPacketDrop)
++      {
++        const double stamp = pPacket->dts != DVD_NOPTS_VALUE ? pPacket->dts : pPacket->pts;
++        if (stamp != DVD_NOPTS_VALUE)
++        {
++          const double late = m_pClock->GetClock() - stamp;
++          // a clock that jumped is not a slow decoder: let Kodi deal with it
++          const bool sane = late < DVD_SEC_TO_TIME(20) && late > -DVD_SEC_TO_TIME(20);
++          if (!m_vitaSkipping && sane && late > DVD_MSEC_TO_TIME(700))
++          {
++            m_vitaSkipping = true;
++            m_vitaSkipFrom = stamp;
++            m_vitaSkipped = 0;
++          }
++          else if (m_vitaSkipping && (!sane || stamp - m_vitaSkipFrom > DVD_SEC_TO_TIME(20) ||
++                                      stamp < m_vitaSkipFrom - DVD_SEC_TO_TIME(1)))
++            m_vitaSkipping = false; // no key frame found, or the position changed
++          if (m_vitaSkipping && pPacket->recoveryPoint && late < DVD_MSEC_TO_TIME(100))
++          {
++            m_vitaSkipping = false;
++            if (++vita_video_skips <= 100)
++              vita_bootlog("video: too slow, jumped %d ms (%d packets), sound goes on",
++                           static_cast<int>((stamp - m_vitaSkipFrom) / 1000), m_vitaSkipped);
++            m_ptsTracker.Flush();
++          }
++          if (m_vitaSkipping)
++          {
++            m_vitaSkipped++;
++            m_iDroppedFrames++;
++            continue;
++          }
++        }
++      }
++      else
++        m_vitaSkipping = false;
++#endif
++
+       bRequestDrop = false;
+       iDropDirective = CalcDropRequirement(pts);
+       if ((iDropDirective & DROP_VERYLATE) &&
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.h b/xbmc/cores/VideoPlayer/VideoPlayerVideo.h
+index d0c8317..1098288 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.h
++++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.h
+@@ -136,6 +136,11 @@ protected:
+   std::unique_ptr<CDVDVideoCodec> m_pVideoCodec;
+   CPtsTracker m_ptsTracker;
+   std::list<DVDMessageListItem> m_packets;
++#if defined(TARGET_VITA)
++  bool m_vitaSkipping = false;
++  double m_vitaSkipFrom = 0;
++  int m_vitaSkipped = 0;
++#endif
+   CDroppingStats m_droppingStats;
+   CRenderManager& m_renderManager;
+   VideoPicture m_picture;
 diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
 index c83e2f0..87edcce 100644
 --- a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
@@ -490,6 +766,31 @@ index 33e00a1..c67e1f2 100644
    if (avcodec_open2(m_codec_ctx, codec, NULL) < 0)
    {
      avformat_close_input(&m_fctx);
+diff --git a/xbmc/guilib/GUIWindow.cpp b/xbmc/guilib/GUIWindow.cpp
+index ebb133d..c6e8984 100644
+--- a/xbmc/guilib/GUIWindow.cpp
++++ b/xbmc/guilib/GUIWindow.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "GUIWindow.h"
+ 
++#if defined(TARGET_VITA)
++#include "platform/vita/BootScreen.h"
++#endif
++
+ #include "GUIAudioManager.h"
+ #include "GUIComponent.h"
+ #include "GUIControlFactory.h"
+@@ -91,6 +95,9 @@ bool CGUIWindow::Load(const std::string& strFileName, bool bContainsPath)
+     break;
+   }
+   CLog::Log(LOGINFO, "Loading skin file: {}, load type: {}", strFileName, strLoadType);
++#if defined(TARGET_VITA)
++  vita_boot_item(-1, strFileName.c_str());
++#endif
+ 
+   // Find appropriate skin folder + resolution to load from
+   std::string strPath;
 diff --git a/xbmc/guilib/GUIWindowManager.cpp b/xbmc/guilib/GUIWindowManager.cpp
 index a43e23f..2c7bb86 100644
 --- a/xbmc/guilib/GUIWindowManager.cpp
@@ -706,10 +1007,10 @@ index 5fdd176..4c019d9 100644
  
  #if PY_VERSION_HEX < 0x03070000
 diff --git a/xbmc/platform/posix/threads/ThreadImplPosix.cpp b/xbmc/platform/posix/threads/ThreadImplPosix.cpp
-index ae5b849..20b409e 100644
+index ae5b849..b578169 100644
 --- a/xbmc/platform/posix/threads/ThreadImplPosix.cpp
 +++ b/xbmc/platform/posix/threads/ThreadImplPosix.cpp
-@@ -17,12 +17,25 @@ std::unique_ptr<IThreadImpl> IThreadImpl::CreateThreadImpl(std::thread::native_h
+@@ -17,12 +17,27 @@ std::unique_ptr<IThreadImpl> IThreadImpl::CreateThreadImpl(std::thread::native_h
    return std::make_unique<CThreadImplPosix>(handle);
  }
  
@@ -731,52 +1032,60 @@ index ae5b849..20b409e 100644
 +  if (name.find("AESink") != std::string::npos || name.find("ActiveAE") != std::string::npos ||
 +      name == "VideoPlayerAudio")
 +    sceKernelChangeThreadPriority(0, 130);
++  else if (name == "VideoPlayer" || name == "FileCache") // read the stream: mostly wait, but the sound needs them
++    sceKernelChangeThreadPriority(0, 140);
 +#endif
  #if defined(TARGET_DARWIN)
    pthread_setname_np(name.c_str());
  #endif
 diff --git a/xbmc/platform/xbmc.cpp b/xbmc/platform/xbmc.cpp
-index a6de8fb..58e2d1d 100644
+index a6de8fb..cde5766 100644
 --- a/xbmc/platform/xbmc.cpp
 +++ b/xbmc/platform/xbmc.cpp
-@@ -8,6 +8,12 @@
+@@ -8,6 +8,15 @@
  
  #include "application/Application.h"
  #include "platform/MessagePrinter.h"
 +#if defined(TARGET_VITA)
 +#include "platform/vita/BootLog.h"
++#include "platform/vita/BootScreen.h"
 +#define VITA_STAGE(text) (vita_kernel_objects("so far"), vita_bootlog(text))
++#define VITA_STEP(percent, name) vita_boot_step(percent, name)
 +#else
 +#define VITA_STAGE(text)
++#define VITA_STEP(percent, name)
 +#endif
  
  #ifdef TARGET_WINDOWS_DESKTOP
  #include "platform/win32/IMMNotificationClient.h"
-@@ -23,6 +29,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+@@ -23,6 +32,8 @@ extern "C" int XBMC_Run(bool renderGUI)
  {
    int status = -1;
  
 +  VITA_STAGE("Kodi: Create (folders, settings, databases, addons)");
++  VITA_STEP(22, "Settings and add-on list");
    if (!g_application.Create())
    {
      CMessagePrinter::DisplayError("ERROR: Unable to create application. Exiting");
-@@ -33,6 +40,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+@@ -33,6 +44,8 @@ extern "C" int XBMC_Run(bool renderGUI)
    CXBMCApp::Get().Initialize();
  #endif
  
 +  VITA_STAGE("Kodi: CreateGUI (graphics and skin)");
++  VITA_STEP(28, "Graphics");
    if (renderGUI && !g_application.CreateGUI())
    {
      CMessagePrinter::DisplayError("ERROR: Unable to create GUI. Exiting");
-@@ -40,6 +48,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+@@ -40,6 +53,8 @@ extern "C" int XBMC_Run(bool renderGUI)
        g_application.Cleanup();
      return status;
    }
 +  VITA_STAGE("Kodi: Initialize (services and start window)");
++  VITA_STEP(33, "Audio and language");
    if (!g_application.Initialize())
    {
      CMessagePrinter::DisplayError("ERROR: Unable to Initialize. Exiting");
-@@ -58,6 +67,7 @@ extern "C" int XBMC_Run(bool renderGUI)
+@@ -58,6 +73,7 @@ extern "C" int XBMC_Run(bool renderGUI)
    }
  #endif
  
@@ -838,6 +1147,20 @@ index 4e20f79..18e78e1 100644
      if (bReturn)
      {
        database->CommitDeleteQueries();
+diff --git a/xbmc/rendering/RenderSystem.cpp b/xbmc/rendering/RenderSystem.cpp
+index cabbea7..10dccfb 100644
+--- a/xbmc/rendering/RenderSystem.cpp
++++ b/xbmc/rendering/RenderSystem.cpp
+@@ -59,6 +59,9 @@ bool CRenderSystemBase::SupportsStereo(RENDER_STEREO_MODE mode) const
+ 
+ void CRenderSystemBase::ShowSplash(const std::string& message)
+ {
++#if defined(TARGET_VITA)
++  return; // BootScreen.c has the display
++#endif
+   if (!CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_splashImage && !(m_splashImage || !message.empty()))
+     return;
+ 
 diff --git a/xbmc/utils/log.cpp b/xbmc/utils/log.cpp
 index 24bd507..194e0c7 100644
 --- a/xbmc/utils/log.cpp

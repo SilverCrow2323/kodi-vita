@@ -4,6 +4,7 @@
  */
 
 #include "BootLog.h"
+#include "BootScreen.h"
 #include "Tweaks.h"
 #include <psp2/kernel/threadmgr.h>
 #include "FileItem.h"
@@ -121,6 +122,8 @@ int main(int argc, char* argv[])
   std::set_terminate(OnTerminate);
   vita_error_screen_reserve();
   LogMemory();
+  vita_boot_start();
+  vita_boot_step(3, "Console settings");
 
   for (const char* d : {"userdata", "userdata/addon_data", "userdata/addon_data/pvr.iptvsimple"})
     sceIoMkdir((std::string("ux0:data/kodi-spdw/") + d).c_str(), 0777);
@@ -130,6 +133,7 @@ int main(int argc, char* argv[])
 
   VITA::LoadTweaks(); // frequenze e scelte del menu SELECT
 
+  vita_boot_step(8, "Network");
   vita_bootlog("network: module 0x%08X", sceSysmoduleLoadModule(SCE_SYSMODULE_NET));
   // la memoria e' condivisa da tutte le connessioni: con 1 MB pochi video aperti insieme bloccavano la rete
   for (int mb : {4, 2, 1})
@@ -162,6 +166,7 @@ int main(int argc, char* argv[])
   CAppEnvironment::SetUp(params);
   const int status = XBMC_Run(true);
   CAppEnvironment::TearDown();
+  vita_boot_stop();
   vita_bootlog("clean exit, status %d", status);
   if (status != 0)
   {

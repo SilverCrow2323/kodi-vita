@@ -40,7 +40,11 @@ void glDrawArrays(int m,int f,int c){draws++;}
 int glDeleteBuffers(void){return 0;}
 int glBufferData(void){return 0;}
 extern void ls_stat(void);__attribute__((weak)) void ls_stat(void){}
-void vglSwapBuffers(int a){if(frames%100==50)ls_stat();extern int sceDisplayWaitVblankStart(void);sceDisplayWaitVblankStart();if(++frames%300==0)vita_bootlog("prova senza GPU: %d fotogrammi, %d disegni",frames,draws);}
+/* ux0:data/stress.txt: millisecondi di lavoro finto per ogni schermata, per provare una console sotto sforzo */
+extern unsigned sceKernelGetProcessTimeLow(void);extern int sceIoOpen(const char*,int,int),sceIoRead(int,void*,unsigned),sceIoClose(int);
+static void stress(void){static int ms=-1;if(ms<0){char b[8]={0};int f=sceIoOpen("ux0:data/stress.txt",1,0);ms=0;if(f>=0){sceIoRead(f,b,7);sceIoClose(f);for(char*c=b;*c>='0'&&*c<='9';c++)ms=ms*10+*c-'0';}}
+unsigned t=sceKernelGetProcessTimeLow();while(sceKernelGetProcessTimeLow()-t<ms*1000u);}
+void vglSwapBuffers(int a){stress();if(frames%100==50)ls_stat();extern int sceDisplayWaitVblankStart(void);sceDisplayWaitVblankStart();if(++frames%300==0)vita_bootlog("prova senza GPU: %d fotogrammi, %d disegni",frames,draws);}
 int glViewport(void){return 0;}
 int glUniform2f(void){return 0;}
 int glShaderSource(void){return 0;}
