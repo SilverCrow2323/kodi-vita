@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #pragma once
@@ -7,7 +7,7 @@
 /* Menu "SPDW Tweaks" (tasto SELECT): prestazioni, video, memoria. Salvate in ux0:data/kodi-spdw/tweaks.ini */
 class CGUIWindow;
 
-#define SPDW_BUILD "16"
+#define SPDW_BUILD "17"
 
 namespace VITA
 {

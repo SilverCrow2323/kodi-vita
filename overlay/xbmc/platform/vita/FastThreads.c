@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  *
  *  pthread-embedded cerca ogni variabile di thread in una lista e ogni mutex ricorsivo (tutti quelli di

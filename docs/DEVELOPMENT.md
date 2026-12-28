@@ -95,7 +95,7 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - Logs and processes are `InfoWindow.cpp`, window 12021, `vitainfo`. Vita3K does not report thread run time, so the CPU percentages still need checking on a console.
 - Keep these windows `KEEP_IN_MEMORY`. With `LOAD_EVERY_TIME` the Tweaks window was deleted while one of its controls was still handling the button press.
 - SELECT together with another button is ignored, so it does not clash with PSVshell.
-- `art.py` creates the start-up and LiveArea pictures from the Kodi source. It strips the hinting from NotoSans, which recent FreeType versions render badly.
+- `art.py` creates the start-up and LiveArea pictures; the drawings in `art/src` come from `tools/logo.py`. It strips the hinting from NotoSans, which recent FreeType versions render badly.
 
 ## Video chip
 

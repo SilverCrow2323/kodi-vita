@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  *
  *  Conta gli oggetti del kernel (semafori, mutex, thread, eventi) e scrive nel log quando la console

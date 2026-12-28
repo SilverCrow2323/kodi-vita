@@ -69,7 +69,7 @@ s = s[:a] + """	<include name="TopBar">
 				<control type="label">
 					<left>148</left><top>24</top><width>1100</width><height>80</height>
 					<aligny>center</aligny><font>font_head</font>
-					<label>Kodi on Vita</label>
+					<label>Codi on Vita</label>
 					<visible>Window.IsActive(home)</visible>
 				</control>
 				<control type="label">

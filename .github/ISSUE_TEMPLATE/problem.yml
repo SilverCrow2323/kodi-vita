@@ -1,11 +1,11 @@
 name: Something does not work
-description: A problem with Kodi on Vita
+description: A problem with Codi on Vita
 body:
   - type: markdown
     attributes:
       value: |
-        Please make a report first: in Kodi press **SELECT**, *Help*, *Save a problem report*. It writes `ux0:data/kodi-spdw/report.txt`.
-        If Kodi does not open, hold **L** while it starts, and make the report then.
+        Please make a report first: in Codi press **SELECT**, *Help*, *Save a problem report*. It writes `ux0:data/kodi-spdw/report.txt`.
+        If Codi does not open, hold **L** while it starts, and make the report then.
   - type: textarea
     id: what
     attributes:

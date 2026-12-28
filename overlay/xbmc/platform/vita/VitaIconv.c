@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  *
  *  iconv per Kodi: quella della libc VitaSDK non contiene nessuna codifica.

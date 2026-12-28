@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "Report.h"
@@ -65,7 +65,7 @@ bool VITA::SaveReport()
   SceKernelSystemSwVersion fw{};
   fw.size = sizeof(fw);
   sceKernelGetSystemSwVersion(&fw);
-  fprintf(out, "Kodi on Vita, build " SPDW_BUILD "\nFirmware %.7s, model 0x%X\n", fw.versionString,
+  fprintf(out, "Codi on Vita, build " SPDW_BUILD " (Kodi 21.3)\nFirmware %.7s, model 0x%X\n", fw.versionString,
           static_cast<unsigned>(sceKernelGetModelForCDialog()));
   if (g_SkinInfo)
     fprintf(out, "Skin %s\n", g_SkinInfo->ID().c_str());
@@ -82,7 +82,7 @@ bool VITA::SaveReport()
   Tail(out, "Start and memory, the session before", "ux0:data/kodi-spdw/boot.old.log", 32 * 1024);
   Tail(out, "Updates", "ux0:data/kodi-spdw/update.log", 8 * 1024);
   Tail(out, "Python and libraries", "ux0:data/kodi-spdw/stderr.log", 8 * 1024);
-  Tail(out, "Kodi, this session", "ux0:data/kodi-spdw/temp/kodi.log", 96 * 1024);
-  Tail(out, "Kodi, the session before", "ux0:data/kodi-spdw/temp/kodi.old.log", 48 * 1024);
+  Tail(out, "kodi.log, this session", "ux0:data/kodi-spdw/temp/kodi.log", 96 * 1024);
+  Tail(out, "kodi.old.log, the session before", "ux0:data/kodi-spdw/temp/kodi.old.log", 48 * 1024);
   return fclose(out) == 0;
 }

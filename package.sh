@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Crea Kodi_SPDW.vpk : package.sh <kodi> <prefix> <TexturePacker>
-# PUBLIC=1 : versione da distribuire, senza add-on SlyGuy, playlist personale e logo di Kodi
+# Crea Codi_on_Vita.vpk : package.sh <kodi> <prefix> <TexturePacker>
+# PUBLIC=1 : versione da distribuire, senza add-on SlyGuy e playlist personale
 set -euo pipefail; K=$1; P=$2; TP=$3; PILLOW_SRC=${PILLOW_SRC:-$K/../src/pillow}; cd "$(dirname "$0")"; S=pkg; rm -rf $S; mkdir -p $S/addons $S/system/python/lib $S/media $S/userdata
 arm-vita-eabi-strip -g kodi.elf -o obj/kodi.s.elf; vita-elf-create obj/kodi.s.elf obj/kodi.velf >/dev/null; vita-make-fself -c obj/kodi.velf obj/eboot.bin
 python3 - "$K" $S <<'E'
@@ -52,7 +52,7 @@ for p in S.rglob('__pycache__'):shutil.rmtree(p)
 E
 mkdir -p $S/addons/skin.estuary/media
 # avvio, LiveArea e finestra del menu SELECT
-python3 art.py "$K" ${PUBLIC:+public}; [ -z "${PUBLIC:-}" ] || { cp art/symbol.png $S/media/icon256x256.png; rm -f $S/media/vendor_logo.png; }; cp art/{splash.jpg,boot.bin} $S/media/; cp spdw/shaders/vita_yuv.* $S/system/shaders/GLES/2.0/
+python3 art.py "$K"; cp art/symbol.png $S/media/icon256x256.png; rm -f $S/media/vendor_logo.png; cp art/{splash.jpg,boot.bin} $S/media/; cp spdw/shaders/vita_yuv.* $S/system/shaders/GLES/2.0/
 python3 spdw/tweaks.py spdw/tweaks/Tweaks.xml; cp -r spdw/tweaks $S/media/
 # addon di terze parti scaricati da addons.sh, attivi dal primo avvio
 if [ -z "${PUBLIC:-}" ] && [ -d extra ]; then cp -r extra/. $S/addons/; for a in extra/*/; do a=$(basename "$a"); sed -i "s#</addons>#  <addon optional=\"true\">$a</addon>\n</addons>#" $S/system/addon-manifest.xml; done; fi
@@ -63,11 +63,11 @@ mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/inputstrea
 python3 spdw/skin.py "$K" $S/addons/skin.spdw "$TP"; mkdir -p $S/addons/repository.spdw.slyguy; cp spdw/repository.slyguy.xml $S/addons/repository.spdw.slyguy/addon.xml; sed -i "s#</addons>#  <addon>skin.spdw</addon>\n</addons>#" $S/system/addon-manifest.xml
 python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S
 PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL" "$P/lib/pycrypto"
-vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.16 -d ATTRIBUTE2=12 "Kodi on Vita" obj/param.sfo
+vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.17 -d ATTRIBUTE2=12 "Codi on Vita" obj/param.sfo
 # meno peso, poi un file solo: installare migliaia di file piccoli e' lentissimo
 python3 spdw/lighten.py $S; python3 spdw/pak.py pack $S obj/data.pak; mv obj/data.pak $S/
 A=(); while IFS= read -r f; do A+=(-a "$S/$f=$f"); done < <(cd $S; find . -type f -printf '%P\n' | sort)
 for f in icon0 pic0; do A+=(-a "art/$f.png=sce_sys/$f.png"); done; for f in bg startup; do A+=(-a "art/$f.png=sce_sys/livearea/contents/$f.png"); done
 A+=(-a "art/template.xml=sce_sys/livearea/contents/template.xml")
-rm -f Kodi_SPDW.vpk; vita-pack-vpk -s obj/param.sfo -b obj/eboot.bin "${A[@]}" Kodi_SPDW.vpk
-echo "file: $(unzip -Z1 Kodi_SPDW.vpk | wc -l), $(du -h Kodi_SPDW.vpk | cut -f1)"
+rm -f Codi_on_Vita.vpk; vita-pack-vpk -s obj/param.sfo -b obj/eboot.bin "${A[@]}" Codi_on_Vita.vpk
+echo "file: $(unzip -Z1 Codi_on_Vita.vpk | wc -l), $(du -h Codi_on_Vita.vpk | cut -f1)"

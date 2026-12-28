@@ -1,7 +1,13 @@
 # Changelog
 
 Every build installs over the one before it. Settings, favourites and add-ons stay in `ux0:data/kodi-spdw/`.
-Builds 12 to 16 were tested in the Vita3K emulator, without graphics. They are not confirmed on a real console yet.
+Builds 12 to 17 were tested in the Vita3K emulator, without graphics. They are not confirmed on a real console yet.
+
+## Build 17 (2026-12-28)
+
+- **New name: Codi on Vita, based on Kodi.** It was Kodi on Vita. New title, icon, LiveArea and start-up screen, none of them with Kodi's logo.
+- It installs over Kodi on Vita and Kodi SPDW: same app, same folder `ux0:data/kodi-spdw/`, nothing is lost.
+- Kodi's name stays where it means Kodi: its version, its repository, its log files.
 
 ## Build 16 (2026-12-28)
 

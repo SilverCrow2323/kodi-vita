@@ -35,7 +35,7 @@ def slyguy():
     db.commit()
     db.close()
     with open(done, "w") as f:
-        f.write("The proxy was turned off once by Kodi on Vita.\n")
+        f.write("The proxy was turned off once by Codi on Vita.\n")
 
 
 def main():

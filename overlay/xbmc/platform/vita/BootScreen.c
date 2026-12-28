@@ -1,5 +1,5 @@
 /*
- *  Kodi on Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 /* Build with -DBOOT_PREVIEW on a PC to write the frames to a pipe: see tools/boot-preview.sh. */
@@ -201,7 +201,7 @@ static void background(void)
 static void draw(float t, float dt, int frame, int leaving)
 {
   memcpy(canvas, back, W * H * 4);
-  const float change = 2.5f; /* seconds: from the SPDW Factory logo to Kodi on Vita */
+  const float change = 2.5f; /* seconds: from the SPDW Factory logo to Codi on Vita */
 
   if (t < change + 0.35f)
   {
@@ -216,9 +216,9 @@ static void draw(float t, float dt, int frame, int leaving)
   {
     const float in = ease((t - change) / 0.6f);
     const Image *k = &images[ICON], *n = &images[TITLE];
-    const int cx = 480, cy = 150;
+    const int cx = 480, cy = 134;
     image(k, cx - k->w / 2, cy - k->h / 2, in);
-    glitch(n, cx - n->w / 2, 268 + (int)((1 - in) * 22), in, 1 - clamp01((t - change) / 0.45f), frame);
+    glitch(n, cx - n->w / 2, 252 + (int)((1 - in) * 22), in, 1 - clamp01((t - change) / 0.45f), frame);
     for (int i = 0; i < 90; i++) /* the orbit, then the particle and its tail */
       dot(cx + cosf(i * 0.0698f) * 118, cy + sinf(i * 0.0698f) * 118, 1.3f, CYAN, in * 0.35f);
     for (int i = 13; i >= 0; i--)
@@ -254,7 +254,7 @@ static void draw(float t, float dt, int frame, int leaving)
   text(&fonts[0], x, 433, state.detail, GREY, a, w);
 
   snprintf(percent, sizeof(percent), "%d%%", (int)(shown.total * 100 + 0.5f));
-  text(&fonts[0], x, 471, leaving ? "Ready" : "Loading Kodi", GREY, a, w);
+  text(&fonts[0], x, 471, leaving ? "Ready" : "Loading Codi", GREY, a, w);
   text(&fonts[1], x + w - width(&fonts[1], percent), 471, percent, WHITE, a, 100);
   bar(x, 481, w, 12, shown.total, TEAL, a);
   text(&fonts[0], x + w - width(&fonts[0], state.hint), 520, state.hint, GREY, a, w);

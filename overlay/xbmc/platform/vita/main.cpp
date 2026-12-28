@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 
@@ -131,7 +131,7 @@ int main(int argc, char* argv[])
   // il log dell'avvio precedente resta: serve se Kodi si e' chiuso da solo
   sceIoRemove("ux0:data/kodi-spdw/boot.old.log");
   sceIoRename("ux0:data/kodi-spdw/boot.log", "ux0:data/kodi-spdw/boot.old.log");
-  vita_bootlog("===== Kodi 21.3 SPDW, build " SPDW_BUILD " =====");
+  vita_bootlog("===== Codi on Vita (Kodi 21.3), build " SPDW_BUILD " =====");
   vita_pack_log();
   // Python termina il processo se i tre flussi standard non sono file validi
   if (FILE* f = fopen("ux0:data/kodi-spdw/stdin.txt", "w"))
@@ -212,8 +212,8 @@ int main(int argc, char* argv[])
     SceIoStat st;
     const bool shacc = sceIoGetstat("ur0:data/libshacccg.suprx", &st) >= 0 ||
                        sceIoGetstat("ur0:data/external/libshacccg.suprx", &st) >= 0;
-    vita_error_screen(shacc ? "Kodi could not start: the reason is in the lines below."
-                            : "MISSING ur0:data/libshacccg.suprx: install it with ShaRKBR33D and start Kodi again.");
+    vita_error_screen(shacc ? "Codi could not start: the reason is in the lines below."
+                            : "MISSING ur0:data/libshacccg.suprx: install it with ShaRKBR33D and start Codi again.");
   }
   sceIoRemove(STARTING);
   sceKernelExitProcess(status);

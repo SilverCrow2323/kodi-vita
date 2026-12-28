@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "Tweaks.h"
@@ -324,8 +324,8 @@ public:
     {
       Row("updates", REPORT, "Save a problem report", "One file to send: ux0:data/kodi-spdw/report.txt. Addresses and passwords are taken out.");
       Row("addons", STOP_ADDONS, "Stop running add-ons", "Use it when an add-on is stuck or slows everything down.");
-      Row("reset", SAFE_START, "Safe start next time", "Opens without your add-ons and skin. Or hold L while Kodi starts.");
-      Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Kodi.");
+      Row("reset", SAFE_START, "Safe start next time", "Opens without your add-ons and skin. Or hold L while Codi starts.");
+      Row("updates", UPDATE_NEXT, "Update at next start", "Checks everything the next time you open Codi.");
       Row("free", LOGS, "View logs", "This session, start-up, updates and errors.");
       Row("cpu", PROCESSES, "Running processes", "What is using the CPU right now.");
       return;
@@ -373,7 +373,7 @@ public:
     Row("free", FREE, "Free memory now", "Drops artwork that is not on screen. Also happens by itself when memory is low.");
     Row("reset", TO_HELP, "Help", "Something is wrong? Problem report, logs, stuck add-ons.");
     SetSelected(std::min(m_last, m_vecList->Size() - 1));
-    SetProperty("build", "Kodi 21.3  |  build " SPDW_BUILD);
+    SetProperty("build", "Codi on Vita, based on Kodi 21.3  |  build " SPDW_BUILD);
   }
 
   bool OnAction(const CAction& action) override
@@ -442,13 +442,13 @@ private:
   {
     static constexpr const char* help[FIRST_SECTION] = {
         "Full is the smoothest. Lower speeds save battery.",
-        "Highest stream Kodi may pick. Lower it if video stutters. Applies to the next video.",
+        "Highest stream Codi may pick. Lower it if video stutters. Applies to the next video.",
         "Decodes H.264 with the video chip of the console. Turn it off if a video looks wrong.",
         "For videos that the chip cannot do. Faster skips some smoothing of the picture.",
         "Compatible uses the CPU: choose it if you hear a video but cannot see it.",
         "Small artwork needs less memory with add-ons full of posters.",
-        "Removes sliding animations and big backdrops in the Kodi skin.",
-        "At start: add-ons update before Kodi opens, then nothing runs in background."};
+        "Removes sliding animations and big backdrops in the skin.",
+        "At start: add-ons update before Codi opens, then nothing runs in background."};
     Row(tweaks[id].key, id, tweaks[id].label, help[id]);
   }
 
@@ -676,7 +676,7 @@ void VITA::LoadTweaks()
   SceIoStat st;
   if (sceIoGetstat(CHIP, &st) >= 0)
   {
-    vita_bootlog("video chip: the last time Kodi stopped while starting it, so it is off now (SELECT, Video chip)");
+    vita_bootlog("video chip: the last time Codi stopped while starting it, so it is off now (SELECT, Video chip)");
     sceIoRemove(CHIP);
     tweaks[HARDWARE].value = 0;
     Save();

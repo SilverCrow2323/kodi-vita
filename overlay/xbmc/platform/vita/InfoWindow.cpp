@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  *
  *  Finestra "vitainfo" del menu SELECT: log e processi in corso. Legge e misura solo mentre e' aperta.
@@ -47,8 +47,8 @@ struct LogFile
   const char* label;
 };
 constexpr LogFile LOGS[] = {
-    {"ux0:data/kodi-spdw/temp/kodi.log", "Kodi - this session"},
-    {"ux0:data/kodi-spdw/temp/kodi.old.log", "Kodi - previous session"},
+    {"ux0:data/kodi-spdw/temp/kodi.log", "Codi - this session (kodi.log)"},
+    {"ux0:data/kodi-spdw/temp/kodi.old.log", "Codi - previous session (kodi.old.log)"},
     {"ux0:data/kodi-spdw/boot.log", "Start-up and memory - this session"},
     {"ux0:data/kodi-spdw/boot.old.log", "Start-up and memory - previous session"},
     {"ux0:data/kodi-spdw/update.log", "Updates"},

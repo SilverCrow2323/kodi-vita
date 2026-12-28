@@ -1,5 +1,5 @@
 /*
- *  Kodi per PS Vita - SPDW Factory Lab
+ *  Codi on Vita - SPDW Factory Lab
  *  SPDX-License-Identifier: GPL-2.0-or-later
  *
  *  Se Kodi si chiude per un errore, ne scrive il motivo sullo schermo (senza GPU) e aspetta un tasto.
@@ -88,7 +88,7 @@ void vita_error_screen(const char* why)
     vita_bootlog("error screen not available");
     return;
   }
-  psvDebugScreenPrintf("\e[36mKODI SPDW - stopped by an error\e[0m\n%s\n\n\e[33mboot.log\e[0m\n", why);
+  psvDebugScreenPrintf("\e[36mCODI ON VITA - stopped by an error\e[0m\n%s\n\n\e[33mboot.log\e[0m\n", why);
   tail(ROOT "boot.log", NULL, 16, 0);
   psvDebugScreenPrintf("\n\e[33mkodi.log (errors)\e[0m\n");
   tail(ROOT "temp/kodi.log", " error <", 10, 24);

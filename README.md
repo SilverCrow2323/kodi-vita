@@ -1,23 +1,23 @@
-<h1 align="center"><img src="docs/logo/kodi-on-vita.png" alt="Kodi on Vita (unofficial)" width="720"></h1>
+<h1 align="center"><img src="docs/logo/codi-on-vita.png" alt="Codi on Vita, based on Kodi (unofficial)" width="720"></h1>
 
-<p align="center"><b>Kodi 21.3 "Omega" on the PlayStation Vita.</b><br>Unofficial native port. Current version: <b>build 16</b> (experimental). <a href="https://github.com/SilverCrow2323/kodi-vita/releases">Download</a> | <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><b>A media center for the PlayStation Vita, based on Kodi 21.3 "Omega".</b><br>Unofficial native port. Current version: <b>build 17</b> (experimental). <a href="https://github.com/SilverCrow2323/spdw-lab/tree/main/codi-on-vita">Test version</a> | <a href="https://github.com/SilverCrow2323/kodi-vita/releases">Releases</a> | <a href="CHANGELOG.md">Changelog</a></p>
 
 ## About
 
-Kodi on Vita is the real Kodi, not a lookalike: its core, its Python add-on system and its video player, compiled for the console and running as a homebrew app. Around it there is what a Vita needs: a skin made for a 5-inch screen and its buttons, a menu under SELECT to adjust speed and video, and a page that installs add-ons with one button.
+Codi on Vita is built from Kodi's own source, it is not a lookalike: Kodi's core, its Python add-on system and its video player, compiled for the console and running as a homebrew app. Around it there is what a Vita needs: a skin made for a 5-inch screen and its buttons, a menu under SELECT to adjust speed and video, and a page that installs add-ons with one button.
 
 It was started from scratch by **SPDW Factory Lab**, with fixes by [Breezyslasher](https://github.com/Breezyslasher). It is experimental and still being made faster. It comes without films, channels or playlists: what you watch is up to you.
 
-![SPDW Tweaks menu](docs/tweaks-menu.png)
+![The start-up screen](docs/boot-screen.png)
 
-*The SPDW Tweaks menu, opened with SELECT. This picture was rendered with desktop Kodi from the same window file; the readings at the top are sample values.*
+*The start-up screen, drawn on a PC by the same code. The progress in it is made up.*
 
 ![The three styles and the TV channels](docs/looks.png)
 
 *The SPDW skin: SPDW style and TV channels above, Cinema and Arctic below. Rendered with desktop Kodi; channels, titles and pictures are samples.*
 
 > [!IMPORTANT]
-> This project is not affiliated with, endorsed by or supported by Team Kodi or the XBMC Foundation. "Kodi" and its logo are trademarks of the XBMC Foundation. Please do not report problems with this port to the Kodi team.
+> Codi on Vita is not Kodi: it is a modified, unofficial port of it. This project is not affiliated with, endorsed by or supported by Team Kodi or the XBMC Foundation. "Kodi" and its logo are trademarks of the XBMC Foundation. Please do not report problems with this port to the Kodi team.
 
 ## What works
 
@@ -52,7 +52,7 @@ It was started from scratch by **SPDW Factory Lab**, with fixes by [Breezyslashe
 ## Installation
 
 1. Download the `.vpk` from [Releases](https://github.com/SilverCrow2323/kodi-vita/releases), copy it to the Vita and install it with VitaShell. You can also [build it yourself](#building).
-2. Start **Kodi on Vita** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
+2. Start **Codi on Vita** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
 
 What changed in each build is in the [changelog](CHANGELOG.md).
 
@@ -109,25 +109,25 @@ If you hear a video but see no picture, set **Video output** to **Compatible**. 
 
 Skins and keymaps can open it with the built-in command `VitaTweaks`.
 
-### If Kodi does not open
+### If Codi does not open
 
-Hold **L** while it starts. Kodi opens with its own skin, and without the add-ons that run by themselves and the TV channels. Nothing is deleted: remove what gives problems and start again. It also happens by itself after two starts that did not finish.
+Hold **L** while it starts. Codi opens with its own skin, and without the add-ons that run by themselves and the TV channels. Nothing is deleted: remove what gives problems and start again. It also happens by itself after two starts that did not finish.
 
 ### Start-up updates
 
-Before Kodi opens, a progress screen checks the repositories, updates add-ons and their dependencies, compiles add-on code so it opens faster, and loads the TV channels. In this mode Kodi's own background updates stay off. Circle skips it and opens Kodi right away. The result is written to `update.log`.
+Before Codi opens, a progress screen checks the repositories, updates add-ons and their dependencies, compiles add-on code so it opens faster, and loads the TV channels. In this mode Kodi's own background updates stay off. Circle skips it and opens Codi right away. The result is written to `update.log`.
 
 ### If playback stutters
 
 1. In SELECT, *Video and speed*, see if *Video chip* says "in use". If it says "not for the last video", the processor is doing the work.
 1. Set *Maximum stream quality* to 360p and *Video decoding* to Fastest, then start the video again.
 2. Turn off *Live TV* if you do not use it.
-3. Keep other plugins out of Kodi: in taiHEN's `config.txt`, add a line `*!SPDWKODI1` **above** the `*ALL` section. Plugins under `*KERNEL` are not affected. Back up the file first.
-4. For 500 MHz, use [PSVshell](https://github.com/Electry/PSVshell) with a profile for Kodi only. It uses more battery and produces more heat.
+3. Keep other plugins out of Codi: in taiHEN's `config.txt`, add a line `*!SPDWKODI1` **above** the `*ALL` section. Plugins under `*KERNEL` are not affected. Back up the file first.
+4. For 500 MHz, use [PSVshell](https://github.com/Electry/PSVshell) with a profile for Codi only. It uses more battery and produces more heat.
 
 ## Live TV playlist
 
-Set your M3U address in Kodi, in the settings of *IPTV Simple Client*. To build it into your own package instead, copy `spdw/iptv-1.xml` to `spdw/iptv-local.xml`, then set the address and `kodi_addon_instance_enabled` to `true`. Git ignores that file, and it is only applied the first time the app starts.
+Set your M3U address in Codi, in the settings of *IPTV Simple Client*. To build it into your own package instead, copy `spdw/iptv-1.xml` to `spdw/iptv-local.xml`, then set the address and `kodi_addon_instance_enabled` to `true`. Git ignores that file, and it is only applied the first time the app starts.
 
 ## Building
 
@@ -154,9 +154,9 @@ PILLOW_SRC=$PWD/work/src/pillow \
 ./package.sh "$PWD/work/src/xbmc" "$PWD/work/prefix" "$PWD/work/build/tp/TexturePacker"
 ```
 
-The result is `Kodi_SPDW.vpk`.
+The result is `Codi_on_Vita.vpk`.
 
-For a package you want to share, run `package.sh` with `PUBLIC=1`: it leaves out the add-ons below, your own playlist and the Kodi logo.
+For a package you want to share, run `package.sh` with `PUBLIC=1`: it leaves out the add-ons below and your own playlist. No package contains the Kodi logo as its icon.
 
 `./addons.sh` is optional: it downloads SlyGuy's Pluto TV and Samsung TV Plus add-ons into `extra/`, and `package.sh` then includes them. Those add-ons do not declare a licence, so **do not redistribute a VPK that contains them**.
 
