@@ -1,11 +1,14 @@
-"""Draws the project's logos as SVG and PNG: logo.py <output folder>. Own lettering, no artwork of Kodi."""
+"""Draws the project's logos as SVG and PNG: logo.py <output folder> [colour of the symbol]
+Own lettering, no artwork of Kodi. With a colour (such as "#e0483c") it draws only the SPDW Factory label,
+for another project: the letters stay as they are, the symbol takes the colour of that project."""
 import pathlib
 import sys
 
 import cairosvg
 
 OUT = pathlib.Path(sys.argv[1])
-TEAL, WHITE, BLACK = "#1aa8ae", "#ffffff", "#000000"
+ONLY_LABEL = len(sys.argv) > 2
+TEAL, WHITE, BLACK = sys.argv[2] if ONLY_LABEL else "#1aa8ae", "#ffffff", "#000000"
 # centre lines on a height of 100: width, path
 G = {
     "K": (66, "M0 0V100M66 0L4 52M22 38L66 100"), "D": (72, "M0 0H34Q72 0 72 38V62Q72 100 34 100H0Z"), "I": (0, "M0 0V100"),
@@ -89,7 +92,8 @@ b, x = text("ON", x + 46, 230, 86, 17, 22, TEAL)
 c, x = text("VITA", x + 40, 96, 220, T, GAP - 6)
 W, H = round(x + 92), 412
 body = glitch(draw(a + d + c, E), W, H, [(154, 163, 15), (256, 264, -18)], "t")
-save("kodi-on-vita", W, H, draw(corners(34, 34, W - 34, H - 34, 78, 13), 9) + body + draw(o + b, E), W * 2)  # whole pixels: no lines at the cuts
+if not ONLY_LABEL:
+    save("kodi-on-vita", W, H, draw(corners(34, 34, W - 34, H - 34, 78, 13), 9) + body + draw(o + b, E), W * 2)  # whole pixels: no lines at the cuts
 
 # SPDW Factory: small label, the symbol is its O. One for dark pages, one for light pages
 for name, color in (("spdw-factory-dark", WHITE), ("spdw-factory-light", "#12181c")):
