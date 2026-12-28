@@ -61,7 +61,7 @@ def glitch(body, W, H, cuts, name):
         for y0, y1, d in ((y, a, 0), (a, b, dx)):
             if y1 > y0:
                 n += 1
-                defs += f'<clipPath id="{name}{n}"><rect x="-200" y="{y0 - 1.5}" width="{W + 400}" height="{y1 - y0 + 3}"/></clipPath>'
+                defs += f'<clipPath id="{name}{n}"><rect x="-200" y="{y0}" width="{W + 400}" height="{y1 - y0}"/></clipPath>'
                 s += f'<g transform="translate({d} 0)"><g clip-path="url(#{name}{n})">{body}</g></g>'
         y = b
     return f"<defs>{defs}</defs>{s}"
@@ -87,9 +87,9 @@ o, x = text("@", x + GAP - 4, 96, 220, T, 0, sym=1.15)
 d, x = text("DI", x + GAP - 4, 96, 220, T, GAP)
 b, x = text("ON", x + 46, 230, 86, 17, 22, TEAL)
 c, x = text("VITA", x + 40, 96, 220, T, GAP - 6)
-W, H = x + 92, 412
+W, H = round(x + 92), 412
 body = glitch(draw(a + d + c, E), W, H, [(154, 163, 15), (256, 264, -18)], "t")
-save("kodi-on-vita", W, H, draw(corners(34, 34, W - 34, H - 34, 78, 13), 9) + body + draw(o + b, E), 1600)
+save("kodi-on-vita", W, H, draw(corners(34, 34, W - 34, H - 34, 78, 13), 9) + body + draw(o + b, E), W * 2)  # whole pixels: no lines at the cuts
 
 # SPDW Factory: small label, the symbol is its O. One for dark pages, one for light pages
 for name, color in (("spdw-factory-dark", WHITE), ("spdw-factory-light", "#12181c")):
