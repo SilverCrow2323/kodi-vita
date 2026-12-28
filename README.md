@@ -50,6 +50,8 @@ Hardware H.264 decoding, `ctypes`, `inputstream.adaptive` (so no DRM streams), D
 1. Download the `.vpk` from [Releases](https://github.com/SilverCrow2323/kodi-vita/releases), copy it to the Vita and install it with VitaShell. You can also [build it yourself](#building).
 2. Start **Kodi SPDW** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
 
+What changed in each build is in the [changelog](CHANGELOG.md).
+
 Installing a newer build over an old one keeps your settings, favourites and add-ons: do not delete the old one first, there is no need. Everything the app writes is in `ux0:data/kodi-spdw/`.
 
 ## Controls
