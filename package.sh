@@ -62,7 +62,9 @@ for t in "$K"/addons/skin.estuary/themes/*; do "$TP" -dupecheck -input "$t" -out
 mkdir -p $S/system/spdw; cp spdw/iptv-1.xml spdw/guisettings.xml spdw/inputstreamhelper.xml spdw/prepare.py $S/system/spdw/; sed -i "s/NotoMono-Regular.ttf/NotoSans-Regular.ttf/" $S/addons/skin.estuary/xml/Font.xml; [ -n "${PUBLIC:-}" ] || [ ! -f spdw/iptv-local.xml ] || cp spdw/iptv-local.xml $S/system/spdw/iptv-1.xml; cp spdw/SPDW.xml $S/addons/skin.estuary/colors/
 python3 spdw/extras.py "${IPTV_SRC:-$K/../iptvs}" $S "$TP"
 PYTHONDONTWRITEBYTECODE=1 python3.11 spdw/bytecode.py "$P/lib/python311.zip" $S "$PILLOW_SRC/src/PIL" "$P/lib/pycrypto"
-vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.13 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
+vita-mksfoex -s TITLE_ID=SPDWKODI1 -s APP_VER=00.14 -d ATTRIBUTE2=12 "Kodi SPDW" obj/param.sfo
+# meno peso, poi un file solo: installare migliaia di file piccoli e' lentissimo
+python3 spdw/lighten.py $S; python3 spdw/pak.py pack $S obj/data.pak; mv obj/data.pak $S/
 A=(); while IFS= read -r f; do A+=(-a "$S/$f=$f"); done < <(cd $S; find . -type f -printf '%P\n' | sort)
 for f in icon0 pic0; do A+=(-a "art/$f.png=sce_sys/$f.png"); done; for f in bg startup; do A+=(-a "art/$f.png=sce_sys/livearea/contents/$f.png"); done
 A+=(-a "art/template.xml=sce_sys/livearea/contents/template.xml")

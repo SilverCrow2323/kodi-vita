@@ -14,6 +14,7 @@
 // them, to rename what is above them, and to clean up after a folder that another program deleted.
 
 #include "BootLog.h"
+#include "PackFiles.h"
 #include "Standstill.h"
 
 #include <pthread.h>
@@ -260,6 +261,9 @@ static SceUID DeepOpen(const char* path, int flags, SceMode mode)
 
 SceUID __wrap_sceIoDopen(const char* path)
 {
+  SceUID packed;
+  if (vita_pack_folder(path, &packed))
+    return packed;
   char clean[LONGEST], place[LONGEST];
   const int names = Clean(path, clean);
   if (names < LIMIT)
@@ -279,6 +283,9 @@ SceUID __wrap_sceIoDopen(const char* path)
 
 int __wrap_sceIoGetstat(const char* path, SceIoStat* stat)
 {
+  int packed;
+  if (vita_pack_stat(path, stat, &packed))
+    return packed;
   char clean[LONGEST], place[LONGEST];
   if (Clean(path, clean) <= LIMIT)
     return __real_sceIoGetstat(path, stat);
@@ -468,6 +475,9 @@ void vita_shared_changed(const char* path);
 
 SceUID __wrap_sceIoOpen(const char* path, int flags, SceMode mode)
 {
+  SceUID packed;
+  if (vita_pack_open(path, flags, &packed))
+    return packed;
   const SceUID file = DeepOpen(path, flags, mode);
   if (flags & (SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC))
     vita_shared_changed(path);

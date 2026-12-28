@@ -40,6 +40,13 @@ The emulator cannot confirm real drawing with vitaGL, NEON code, speed or audibl
 - SQLite uses `synchronous=OFF` and `journal_mode=PERSIST`. A power cut during a write can damage a database.
 - `python311.zip` stays open (`python/sitecustomize.py`) instead of being reopened for each module.
 
+## One file
+
+- `spdw/pak.py` puts all files of the app in `data.pak`, but for `eboot.bin`, `sce_sys` and `LICENSE.md`. The VPK went from 1,491 files to 9: installers write small files slowly.
+- `PackFiles.c` answers the `sceIo` calls for `app0:` from it (`--wrap` in `link.sh`), so Python, FFmpeg and Kodi need no change. The index is in memory: a file that does not exist costs no access to the card.
+- Without `data.pak` the app reads loose files, as before. `python3 spdw/pak.py unpack <folder> <file>` opens one.
+- `spdw/lighten.py` scales pictures to the screen and drops what is never used.
+
 ## Boot screen
 
 - `BootScreen.c` draws the animation and both progress bars in software, on a thread of its own, straight to the display. It starts first in `main()` and ends when the home screen is ready, so loading does not wait for it. Kodi's own splash is turned off.

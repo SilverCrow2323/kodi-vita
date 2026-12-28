@@ -5,6 +5,7 @@
 
 #include "BootLog.h"
 #include "BootScreen.h"
+#include "PackFiles.h"
 #include "Tweaks.h"
 #include <psp2/kernel/threadmgr.h>
 #include "FileItem.h"
@@ -103,6 +104,7 @@ int main(int argc, char* argv[])
   sceIoRemove("ux0:data/kodi-spdw/boot.old.log");
   sceIoRename("ux0:data/kodi-spdw/boot.log", "ux0:data/kodi-spdw/boot.old.log");
   vita_bootlog("===== Kodi 21.3 SPDW, build " SPDW_BUILD " =====");
+  vita_pack_log();
   // Python termina il processo se i tre flussi standard non sono file validi
   if (FILE* f = fopen("ux0:data/kodi-spdw/stdin.txt", "w"))
     fclose(f);

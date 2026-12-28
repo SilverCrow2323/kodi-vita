@@ -7,6 +7,7 @@
 // not to be seen in Kodi's log. Its thread notes where it goes to sleep; another one looks at that now and then.
 
 #include "BootLog.h"
+#include "PackFiles.h"
 #include "Standstill.h"
 
 #include <psp2/kernel/processmgr.h>
@@ -169,7 +170,14 @@ void vita_watch_interface(void)
 
 NOTED(int, sceKernelDelayThread, (SceUInt us), (us), "it sleeps")
 NOTED(int, sceKernelWaitThreadEnd, (SceUID t, int* s, SceUInt* u), (t, s, u), "it waits for the end of a thread")
-NOTED(SceSSize, sceIoRead, (SceUID f, void* b, SceSize n), (f, b, n), "it reads a file")
+SceSSize __real_sceIoRead(SceUID f, void* b, SceSize n);
+SceSSize __wrap_sceIoRead(SceUID f, void* b, SceSize n)
+{
+  VITA_NOTE("it reads a file")
+  const SceSSize result = VITA_IN_PACK(f) ? vita_pack_read(f, b, n) : __real_sceIoRead(f, b, n);
+  VITA_NOTE_END
+  return result;
+}
 NOTED(SceSSize, sceIoWrite, (SceUID f, const void* b, SceSize n), (f, b, n), "it writes a file")
 NOTED(int, sceIoSyncByFd, (SceUID f, int x), (f, x), "it saves a file")
 NOTED(int, sceNetEpollWait, (int e, SceNetEpollEvent* v, int n, int t), (e, v, n, t), "it waits for the network")

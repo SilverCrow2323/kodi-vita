@@ -2,7 +2,7 @@
 
 A native port of **Kodi 21.3 "Omega"** to the PlayStation Vita: the real Kodi core, with its skins, its Python add-on system and its video player, running as a homebrew app.
 
-By **SPDW Factory Lab**. Current version: **build 13** (experimental).
+By **SPDW Factory Lab**. Current version: **build 14** (experimental).
 
 ![SPDW Tweaks menu](docs/tweaks-menu.png)
 
@@ -28,8 +28,8 @@ By **SPDW Factory Lab**. Current version: **build 13** (experimental).
 | Checked on | Result |
 | --- | --- |
 | Real PS Vita 1000, firmware 3.65 (build 11) | Interface, add-ons, video picture, sound and playback controls work, but it was still slow |
-| Vita3K emulator, without graphics (build 13) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
-| **Not confirmed yet** | Builds 12 and 13 on a real console: speed, boot screen, heavy videos, and SMB, FTP and files over 2 GB |
+| Vita3K emulator, without graphics (build 14) | Boot screen, start-up, add-on updates, playback, live streams, the three skins and the Tweaks menu run without crashes |
+| **Not confirmed yet** | Builds 12 to 14 on a real console: installation time, speed, boot screen, heavy videos, and SMB, FTP and files over 2 GB |
 
 ### Not available
 
@@ -46,7 +46,7 @@ Hardware H.264 decoding, `ctypes`, `inputstream.adaptive` (so no DRM streams), D
 1. Download the `.vpk` from [Releases](https://github.com/SilverCrow2323/kodi-vita/releases), copy it to the Vita and install it with VitaShell. You can also [build it yourself](#building).
 2. Start **Kodi SPDW** from the LiveArea. The first start takes longest, because it downloads the add-on catalogue. Press Circle to skip.
 
-Installing a newer build over an old one keeps your settings and add-ons. Everything the app writes is in `ux0:data/kodi-spdw/`.
+Installing a newer build over an old one keeps your settings, favourites and add-ons: do not delete the old one first, there is no need. Everything the app writes is in `ux0:data/kodi-spdw/`.
 
 ## Controls
 
