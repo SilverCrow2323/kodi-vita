@@ -28,8 +28,10 @@ public:
   void Drain() override;
 
 private:
+  bool Play();
   int m_port = -1;
   unsigned int m_rate = 48000;
   std::vector<int16_t> m_buffers[2]; // sceAudioOut legge il buffer dopo il ritorno: ne servono due
   int m_current = 0;
+  unsigned int m_filled = 0; // campioni gia' nel blocco che si sta riempiendo
 };

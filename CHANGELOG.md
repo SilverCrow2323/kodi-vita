@@ -3,6 +3,12 @@
 Every build installs over the one before it. Settings, favourites and add-ons stay in `ux0:data/kodi-spdw/`.
 Builds 12 to 17 were tested in the Vita3K emulator, without graphics. They are not confirmed on a real console yet.
 
+## Next build
+
+- **Crackling sound**: MP3 and AC3 come in pieces that do not fill the block the console plays, and the rest was filled with silence, many times a second. Now a block is played only when it is full. It is also twice as long (43 ms), so a short delay of the processor is not heard.
+
+Tested on a PC with pieces of 777 to 2,048 samples: nothing is lost or added. Not confirmed on a real console yet.
+
 ## Build 17 (2026-12-28)
 
 - **New name: Codi on Vita, based on Kodi.** It was Kodi on Vita. New title, icon, LiveArea and start-up screen, none of them with Kodi's logo.

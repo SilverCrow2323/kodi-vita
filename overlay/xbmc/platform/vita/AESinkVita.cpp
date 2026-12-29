@@ -18,7 +18,7 @@
 
 namespace
 {
-constexpr unsigned int GRAIN = 1024;
+constexpr unsigned int GRAIN = 2048; // 43 ms a 48 kHz: con 1024 bastava un ritardo di 21 ms per sentire un buco
 const enum AEChannel STEREO[] = {AE_CH_FL, AE_CH_FR, AE_CH_NULL};
 constexpr unsigned int RATES[] = {48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000};
 
@@ -31,12 +31,12 @@ void Meter(const int16_t* data)
     now = std::max(now, std::abs(static_cast<int>(data[i])));
   peak = std::max(peak, now);
   silent += now < 8;
-  if (++blocks % 47) // circa un secondo
+  if (++blocks % 47) // circa due secondi
     return;
   static int seconds, lastPeak;
   lastPeak = std::max(lastPeak, peak);
   const int sound = peak >= 8;
-  if (sound != state || ++seconds >= 30)
+  if (sound != state || ++seconds >= 15)
   {
     vita_bootlog("audio: %s, peak %d, silent blocks %d of %d", sound ? "sound" : "silence", lastPeak, silent, blocks);
     state = sound;
@@ -98,6 +98,7 @@ bool CAESinkVita::Initialize(AEAudioFormat& format, std::string& device)
   for (auto& b : m_buffers)
     b.assign(GRAIN * 2, 0);
   m_current = 0;
+  m_filled = 0;
 
   format.m_dataFormat = AE_FMT_S16NE;
   format.m_sampleRate = m_rate;
@@ -111,7 +112,7 @@ void CAESinkVita::Deinitialize()
 {
   if (m_port < 0)
     return;
-  sceAudioOutOutput(m_port, nullptr);
+  Drain();
   sceAudioOutReleasePort(m_port);
   m_port = -1;
 }
@@ -125,26 +126,44 @@ unsigned int CAESinkVita::AddPackets(uint8_t** data, unsigned int frames, unsign
 {
   if (m_port < 0)
     return 0;
-  const unsigned int count = std::min(frames, GRAIN);
-  auto& buffer = m_buffers[m_current];
-  std::memcpy(buffer.data(), data[0] + offset * 4, count * 4);
-  if (count < GRAIN)
-    std::memset(buffer.data() + count * 2, 0, (GRAIN - count) * 4);
-  Meter(buffer.data());
-  if (sceAudioOutOutput(m_port, buffer.data()) < 0) // blocca finche' c'e' posto
+  // La porta vuole blocchi interi, i pacchetti di Kodi spesso non lo sono (MP3 1152 campioni, AC3 1536): si suona
+  // solo a blocco pieno. Riempire il resto di silenzio, come fino alla build 17, faceva gracchiare
+  const unsigned int count = std::min(frames, GRAIN - m_filled);
+  std::memcpy(m_buffers[m_current].data() + m_filled * 2, data[0] + offset * 4, count * 4);
+  m_filled += count;
+  if (m_filled == GRAIN && !Play())
+  {
+    m_filled -= count;
     return 0;
-  m_current ^= 1;
+  }
   return count;
+}
+
+bool CAESinkVita::Play()
+{
+  Meter(m_buffers[m_current].data());
+  if (sceAudioOutOutput(m_port, m_buffers[m_current].data()) < 0) // blocca finche' c'e' posto
+    return false;
+  m_current ^= 1;
+  m_filled = 0;
+  return true;
 }
 
 void CAESinkVita::GetDelay(AEDelayStatus& status)
 {
   const int rest = m_port < 0 ? 0 : sceAudioOutGetRestSample(m_port);
-  status.SetDelay(rest > 0 ? static_cast<double>(rest) / m_rate : 0.0);
+  status.SetDelay(static_cast<double>(std::max(rest, 0) + m_filled) / m_rate);
 }
 
 void CAESinkVita::Drain()
 {
-  if (m_port >= 0)
-    sceAudioOutOutput(m_port, nullptr);
+  if (m_port < 0)
+    return;
+  if (m_filled) // l'ultimo pezzo: solo qui il resto e' silenzio
+  {
+    std::memset(m_buffers[m_current].data() + m_filled * 2, 0, (GRAIN - m_filled) * 4);
+    Play();
+    m_filled = 0;
+  }
+  sceAudioOutOutput(m_port, nullptr);
 }
